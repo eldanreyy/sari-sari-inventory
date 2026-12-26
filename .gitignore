@@ -1,0 +1,10 @@
+# Your own items
+*.db
+*.db-journal
+sari-sari-backup-*.json
+
+# Build output (share the .exe through GitHub Releases)
+build/
+dist/
+*.spec
+__pycache__/
