@@ -3,7 +3,9 @@ const peso=n=>(n<0?'-₱':'₱')+Math.abs(n).toLocaleString('en-PH',{minimumFrac
 const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 const profit=i=>i.mode==='pct'?num(i.cost)*num(i.mk)/100:num(i.mk);
-const sell=i=>round(num(i.cost)+profit(i));
+// Rounded up to a whole peso. Rounding to the centavo first stops tiny calculation errors adding a peso.
+const sell=i=>Math.ceil(round(num(i.cost)+profit(i)));
+const whole=n=>peso(n).replace(/\.00$/,'');
 const KEY='sari-inventory-v1',SALES='sari-sales-v1';
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const items=new Map(),rows=new Map();
@@ -66,10 +68,8 @@ function makeRow(id){
   f.mode.setAttribute('aria-label','Markup type');f.mode.add(new Option('%','pct'));f.mode.add(new Option('₱','php'));
   const mk=document.createElement('span');mk.className='mk';mk.append(f.mode,f.mk);
   const price=document.createElement('div');price.className='price';
-  const sale=document.createElement('button');sale.type='button';sale.className='sell primary';sale.textContent='Sell';
-  sale.addEventListener('click',()=>openSale(id));
   const del=confirmButton('Delete',()=>{items.delete(id);write(id);render()});
-  r.append(field('Item','wide',f.name),field('Category','',f.cat),field('Stock','',f.qty),field('Original ₱','',f.cost),field('Markup','',mk),price,sale,del);
+  r.append(field('Item','wide',f.name),field('Category','',f.cat),field('Stock','',f.qty),field('Original ₱','',f.cost),field('Markup','',mk),price,del);
   for(const k of ['name','cat','qty','cost','mk']){
     f[k].addEventListener('change',()=>{
       const it={...items.get(id)};
@@ -82,10 +82,10 @@ function makeRow(id){
   f.mode.addEventListener('change',()=>{
     const it={...items.get(id)},p=profit(it);
     it.mode=f.mode.value;
-    it.mk=it.mode==='php'?round(p):(num(it.cost)?round(p/it.cost*100):0);
+    it.mk=it.mode==='php'?round(p):(num(it.cost)?Math.floor(p/it.cost*10000+1e-6)/100:0); // Rounded down, so the price doesn't go up a peso.
     items.set(id,it);write(id);render();
   });
-  return {el:r,f,price,sale};
+  return {el:r,f,price};
 }
 
 const byAdded=(a,b)=>(a.created||0)-(b.created||0);
@@ -117,16 +117,15 @@ function render(){
     let row=rows.get(id);
     if(!row){row=makeRow(id);rows.set(id,row);$('list').append(row.el)}
     for(const k in row.f){const e=row.f[k],v=String(it[k]??'');if(document.activeElement!==e&&e.value!==v)e.value=v}
-    row.sale.disabled=num(it.qty)<1;row.sale.title=row.sale.disabled?'Out of stock':'';
     const gain=sell(it)-num(it.cost);
-    row.price.textContent=peso(sell(it));
+    row.price.textContent=whole(sell(it));
     const s=document.createElement('small');s.textContent=(gain<0?'Loss ':'Profit ')+peso(Math.abs(gain))+' each';if(gain<0)s.className='loss';row.price.append(s);
-    const hit=!q||(it.name+' '+(it.cat||'')).toLowerCase().includes(q);
+    const hit=matches(it,q);
     row.el.style.display=hit?'':'none';if(hit)shown++;
     cost+=num(it.cost)*num(it.qty);total+=sell(it)*num(it.qty);
     if(it.cat)cats.add(it.cat);
   }
-  order();
+  order();showLow();
   $('sCount').textContent=items.size;$('sCost').textContent=peso(cost);$('sSell').textContent=peso(total);$('sProfit').textContent=peso(total-cost);
   $('cats').replaceChildren(...[...cats].map(c=>new Option(c)));
   const em=$('empty');
@@ -140,6 +139,31 @@ function render(){
   }else em.textContent='No item matches your search.';
 }
 
+// Home: items to restock soon, lowest first.
+const LOW=5,LOW_ROWS=10;
+function showLow(){
+  if(!ready)return;
+  const low=[...items.values()].filter(it=>num(it.qty)<=LOW).sort(SORTS.stock),more=low.length-LOW_ROWS;
+  $('low').replaceChildren(...low.slice(0,LOW_ROWS).map(it=>{
+    const li=document.createElement('li'),name=document.createElement('span'),left=document.createElement('b');
+    name.textContent=it.name;left.textContent=num(it.qty)?num(it.qty)+' left':'Out of stock';if(!num(it.qty))left.className='out';
+    li.append(name,left);return li;
+  }));
+  $('lowNote').textContent=!items.size?'No items yet. Add them in the Inventory tab.':!low.length?'Nothing is running low. Items show here when '+LOW+' or fewer are left.':more>0?'Showing the lowest '+LOW_ROWS+'. '+more+' more in the Inventory tab.':'';
+}
+
+function openTab(tab){
+  for(const b of $('tabs').children){
+    const on=b.dataset.tab===tab;
+    $(b.dataset.tab).hidden=!on;
+    if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  }
+  scrollTo(0,0);
+  if(ready&&tab==='home')showToday();
+  if(ready&&tab==='summary')showDay();
+}
+$('tabs').addEventListener('click',e=>{if(e.target.dataset.tab)openTab(e.target.dataset.tab)});
+
 function addItem(name,cat,qty,cost,mode,mk){
   const id=newId();
   items.set(id,{name,cat,qty,cost,mode,mk,created:Date.now()});write(id);render();
@@ -147,7 +171,7 @@ function addItem(name,cat,qty,cost,mode,mk){
 function preview(){
   if($('cost').value===''){$('preview').textContent='';return}
   const it={cost:num($('cost').value),mk:num($('mk').value),mode:$('mode').value};
-  $('preview').textContent='Selling price: '+peso(sell(it))+' (profit '+peso(profit(it))+' each)';
+  $('preview').textContent='Selling price: '+whole(sell(it))+' (profit '+peso(sell(it)-it.cost)+' each)';
 }
 $('add').addEventListener('input',preview);
 $('add').addEventListener('submit',e=>{
@@ -165,59 +189,89 @@ try{const v=localStorage.getItem('sari-sort');if(SORTS[v])$('sort').value=v}catc
 $('sort').addEventListener('change',()=>{order();try{localStorage.setItem('sari-sort',$('sort').value)}catch(e){}});
 $('list').addEventListener('focusout',()=>setTimeout(order));
 
-// Selling. The server records the sale and lowers the stock together.
-let selling;
+// Add Sale window. The server records the sale and lowers the stock together.
+let picked; // Item id -> how many, and the sale's own id. Trying again reuses that id, so a sale is never counted twice.
 const localSales=()=>JSON.parse(localStorage.getItem(SALES)||'[]');
+const matches=(it,q)=>!q||(it.name+' '+(it.cat||'')).toLowerCase().includes(q);
+const chosen=()=>[...picked].filter(([,p])=>p.qty);
 function saleTotal(){
-  const it=items.get(selling.item),n=num($('saleQty').value);
-  $('saleTotal').textContent='Total: '+peso(sell(it)*n);
+  let total=0,pieces=0;
+  for(const [id,p] of chosen()){total+=sell(items.get(id))*p.qty;pieces+=p.qty}
+  $('saleTotal').textContent='Total: '+whole(total)+(pieces?' ('+pieces+(pieces===1?' piece)':' pieces)'):'');
+  $('saleOk').disabled=!pieces;
 }
-function openSale(item){
-  const it=items.get(item);
-  selling={id:newId(),item}; // Trying again reuses the id, so a sale is never counted twice.
-  $('saleName').textContent=it.name;
-  $('saleInfo').textContent=peso(sell(it))+' each, '+num(it.qty)+' in stock';
-  $('saleQty').value=1;$('saleQty').max=Math.floor(num(it.qty));
-  $('saleError').textContent='';saleTotal();
-  $('sale').showModal();$('saleQty').select();
+function pickRow(id,it){
+  const left=Math.floor(num(it.qty)),r=document.createElement('div'),info=document.createElement('div'),name=document.createElement('b'),s=document.createElement('small');
+  name.textContent=it.name;s.textContent=whole(sell(it))+' each · '+(left<1?'Out of stock':num(it.qty)+' in stock');info.append(name,s);
+  const n=input('number','How many '+it.name),count=document.createElement('span');
+  n.min=0;n.max=left;n.step=1;n.inputMode='numeric';n.value=picked.get(id)?.qty||0;
+  const step=(text,by)=>{
+    const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',(by>0?'Add one ':'Remove one ')+it.name);
+    b.addEventListener('click',()=>{n.value=Math.min(left,Math.max(0,num(n.value)+by));change()});
+    return b;
+  };
+  const less=step('−',-1),more=step('+',1);
+  const show=()=>{const q=num(n.value);r.className=q?'pick on':'pick';less.disabled=q<=0;more.disabled=q>=left};
+  const change=()=>{picked.set(id,{id:newId(),...picked.get(id),qty:num(n.value)});show();saleTotal()};
+  n.disabled=left<1;n.addEventListener('input',change);n.addEventListener('focus',()=>n.select());
+  count.className='count';count.append(less,n,more);r.append(info,count);show();
+  return r;
 }
+// Chosen items stay in the list, at the top, whatever is searched.
+function findItems(){
+  const q=$('saleSearch').value.trim().toLowerCase(),on=id=>picked.get(id)?.qty?1:0;
+  const list=[...items].filter(([id,it])=>on(id)||matches(it,q)).sort((a,b)=>on(b[0])-on(a[0])||byName(a[1],b[1]));
+  $('saleList').replaceChildren(...list.map(([id,it])=>pickRow(id,it)));
+  if(!list.some(([,it])=>matches(it,q))){const p=document.createElement('p');p.textContent=items.size?'No item matches your search.':'No items yet. Add an item first.';$('saleList').append(p)}
+  $('saleList').scrollTop=0;
+}
+$('addSale').addEventListener('click',()=>{
+  if(!ready){$('status').textContent='Still loading your items. Try again in a moment.';return}
+  picked=new Map();$('saleSearch').value='';$('saleError').textContent='';
+  findItems();saleTotal();$('sale').showModal();$('saleSearch').focus();
+});
+$('saleSearch').addEventListener('input',findItems);
+$('saleFind').addEventListener('click',findItems);
+// Enter must not save a sale that is still being entered.
+$('saleForm').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();if(e.target===$('saleSearch'))findItems()}});
+
 // Save earlier changes before a sale or undo, so an older stock count can't replace the new one.
 async function settle(){
   while(busy)await new Promise(r=>setTimeout(r,50));
   if(pending.size)await flush();
   return !busy&&!pending.size;
 }
-// Returns the stock left.
-async function saveSale(sale){
-  if(useDb)return (await api('/api/sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sale)})).stock;
-  const left=num(items.get(sale.item).qty)-sale.qty;
-  localStorage.setItem(SALES,JSON.stringify([...localSales(),{...sale,sold:Date.now()}]));
-  return left;
+// Returns the stock left of each item sold.
+async function saveSale(list){
+  if(useDb)return (await api('/api/sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(list)})).stock;
+  const sold=Date.now();
+  localStorage.setItem(SALES,JSON.stringify([...localSales(),...list.map(s=>({...s,sold}))]));
+  return Object.fromEntries(list.map(s=>[s.item,num(items.get(s.item).qty)-s.qty]));
 }
-$('saleQty').addEventListener('input',saleTotal);
+let selling=false;
 $('saleCancel').addEventListener('click',()=>$('sale').close());
-$('sale').addEventListener('cancel',e=>{if($('saleOk').disabled)e.preventDefault()});
+$('sale').addEventListener('cancel',e=>{if(selling)e.preventDefault()});
 $('saleForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  if($('saleOk').disabled)return;
-  const {id,item}=selling,qty=num($('saleQty').value);
-  $('saleOk').disabled=$('saleCancel').disabled=true;$('saleError').textContent='';
+  if(selling||!chosen().length)return;
+  selling=$('saleOk').disabled=$('saleCancel').disabled=true;$('saleError').textContent='';
+  const list=chosen().map(([item,p])=>{const it=items.get(item);return {id:p.id,item,name:it.name,qty:p.qty,price:sell(it),cost:num(it.cost)}});
   let sold=false;
   if(!await settle())$('saleError').textContent='Your last change is not saved yet. Try again in a moment.';
   else{
     busy=true;
     try{
-      const it=items.get(item);
-      const left=await saveSale({id,item,name:it.name,qty,price:sell(it),cost:num(it.cost)});
-      items.set(item,{...it,qty:left});sold=true;
+      const stock=await saveSale(list);
+      for(const id in stock)items.set(id,{...items.get(id),qty:stock[id]});
+      sold=true;
     }catch(e){$('saleError').textContent='Sale not saved: '+(e.status?e.message:useDb?'the database is not running. Try again.':'this browser could not save it.')}
     busy=false;
   }
-  $('saleOk').disabled=$('saleCancel').disabled=false;
+  selling=$('saleOk').disabled=$('saleCancel').disabled=false;
   if(!sold)return;
-  if(useDb)flush();else write(item);
+  if(useDb)flush();else write(...list.map(s=>s.item));
   $('sale').close();render();
-  $('day').value=today();showDay();
+  $('day').value=today();showDay();showToday();
 });
 
 // Remove a sale and put its stock back.
@@ -239,25 +293,39 @@ async function undoSale(s,button){
   button.disabled=false;
   if(error){$('dNote').textContent=error;return}
   if(useDb)flush();else if(items.has(s.item))write(s.item);
-  render();showDay();
+  render();showDay();showToday();
 }
 
 // Daily sales summary
 const today=()=>new Date().toLocaleDateString('en-CA');
+async function salesOn(day){
+  const from=new Date(day+'T00:00'),to=new Date(from);to.setDate(to.getDate()+1);
+  return useDb?api('/api/sales?from='+from.getTime()+'&to='+to.getTime()):localSales().filter(s=>s.sold>=from&&s.sold<to);
+}
+// Show the totals of these sales in the boxes whose ids start with this letter, or dashes if they are unknown.
+function showTotals(letter,list){
+  let total=0,profit=0,qty=0;
+  for(const s of list||[]){qty+=s.qty;total+=s.qty*s.price;profit+=s.qty*(s.price-s.cost)}
+  $(letter+'Total').textContent=list?peso(total):'–';$(letter+'Profit').textContent=list?peso(round(profit)):'–';$(letter+'Qty').textContent=list?qty:'–';
+}
+async function showToday(){
+  let list;
+  try{list=await salesOn(today())}catch(e){}
+  showTotals('t',list);
+}
 async function showDay(){
   const day=$('day').value||today();$('day').value=day;
-  const from=new Date(day+'T00:00'),to=new Date(from);to.setDate(to.getDate()+1);
   let list,note='';
-  try{list=useDb?await api('/api/sales?from='+from.getTime()+'&to='+to.getTime()):localSales().filter(s=>s.sold>=from&&s.sold<to)}
+  try{list=await salesOn(day)}
   catch(e){list=[];note='The sales for this day could not be read. Choose the day again to retry.'}
   if($('day').value!==day)return; // Another day was chosen while this one loaded.
-  const all={qty:0,total:0,profit:0},byItem=new Map();
+  const byItem=new Map();
   for(const s of list){
     const row=byItem.get(s.item)||{qty:0,total:0,profit:0};
     row.name=s.name;byItem.set(s.item,row);
-    for(const t of [all,row]){t.qty+=s.qty;t.total+=s.qty*s.price;t.profit+=s.qty*(s.price-s.cost)}
+    row.qty+=s.qty;row.total+=s.qty*s.price;row.profit+=s.qty*(s.price-s.cost);
   }
-  $('dTotal').textContent=note?'–':peso(all.total);$('dProfit').textContent=note?'–':peso(round(all.profit));$('dQty').textContent=note?'–':all.qty;
+  showTotals('d',note?null:list);
   $('dNote').textContent=note||(list.length?'':'No sales on this day.');
   $('dMore').hidden=$('dEach').hidden=!list.length;
   $('dSales').replaceChildren(...[...list].reverse().map(s=>{
@@ -314,12 +382,12 @@ async function load(){
     // Stay not ready, so nothing can overwrite the saved items.
     items.clear();
     $('status').textContent='Your saved items could not be read. Reload the page to try again.';
-    $('empty').textContent='Items not loaded.';
+    $('empty').textContent=$('lowNote').textContent='Items not loaded.';showTotals('t');
     return;
   }
   $('nodb').hidden=useDb;
   ready=true;
   render();
-  showDay();
+  showDay();showToday();
 }
 load();

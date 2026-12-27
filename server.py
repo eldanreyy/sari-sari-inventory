@@ -202,21 +202,27 @@ class Handler(BaseHTTPRequestHandler):
             db.executemany(UPSERT, items)
         self.reply(200, {"saved": len(items)})
 
-    def sell(self, sale):
-        """Record a sale and take it out of stock. Either both happen or neither."""
-        sale = {**clean_sale(sale), "sold": int(time.time() * 1000)}
+    def sell(self, sales):
+        """Record a list of sales and take them out of stock. Either all of it happens or none."""
+        if not isinstance(sales, list) or not sales:
+            raise ValueError("Send a list of sales.")
+        now = int(time.time() * 1000)
+        sales = [{**clean_sale(sale), "sold": now} for sale in sales]
+        stock = {}
         with self.connect() as db, db:
-            if db.execute(ADD_SALE, sale).rowcount:
-                taken = db.execute(
-                    "UPDATE items SET stock = stock - :qty WHERE id = :item AND stock >= :qty", sale
-                ).rowcount
-                if not taken:
-                    # Raising undoes the sale that was just added.
-                    row = db.execute("SELECT stock FROM items WHERE id = :item", sale).fetchone()
-                    raise ValueError(f"Only {row['stock']:g} left in stock." if row
-                                     else "This item is no longer in the inventory.")
-            row = db.execute("SELECT stock FROM items WHERE id = :item", sale).fetchone()
-        self.reply(200, {"stock": row["stock"] if row else 0})
+            for sale in sales:
+                added = db.execute(ADD_SALE, sale).rowcount
+                row = db.execute("SELECT stock FROM items WHERE id = :item", sale).fetchone()
+                if added:
+                    # Raising undoes everything added so far.
+                    if not row:
+                        raise ValueError(f"{sale['name']} is no longer in the inventory.")
+                    if row["stock"] < sale["qty"]:
+                        raise ValueError(f"{sale['name']} has only {row['stock']:g} left in stock.")
+                    db.execute("UPDATE items SET stock = stock - :qty WHERE id = :item", sale)
+                if row:
+                    stock[sale["item"]] = row["stock"] - (sale["qty"] if added else 0)
+        self.reply(200, {"stock": stock})
 
     def undo_sale(self, sale_id):
         """Remove a sale and put its stock back. Repeating this changes nothing."""

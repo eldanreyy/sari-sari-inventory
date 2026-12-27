@@ -6,11 +6,11 @@ A small Windows app that tracks a sari-sari store's stock, sales, costs, markups
 
 - `server.py`: local HTTP server, JSON API and SQLite storage. Runs the browser version.
 - `desktop.py`: starts the same server in a thread and shows the page in a pywebview window. This is what the `.exe` runs.
-- `index.html`, `style.css`, `app.js`: the page. All UI logic is in `app.js`.
+- `index.html`, `style.css`, `app.js`: the page. All UI logic is in `app.js`. The Home, Inventory and Sales tabs are the `home`, `inventory` and `summary` sections, switched by `openTab`.
 - `start.bat`: runs `server.py`.
 - `dist/SariSariInventory.exe`: build output, not in git. Shared through GitHub Releases.
 
-API: `GET /api/items`, `POST /api/items` (a list to add or update, all or nothing), `DELETE /api/items/<id>`, `GET /api/sales?from=<ms>&to=<ms>`, `POST /api/sales` (one sale; also lowers the stock), `DELETE /api/sales/<id>` (undo; also returns the stock).
+API: `GET /api/items`, `POST /api/items` (a list to add or update, all or nothing), `DELETE /api/items/<id>`, `GET /api/sales?from=<ms>&to=<ms>`, `POST /api/sales` (a list of sales, all or nothing; also lowers the stock), `DELETE /api/sales/<id>` (undo; also returns the stock).
 
 ## Run
 
@@ -32,7 +32,7 @@ There are no automated tests. Check changes in a browser.
 - `app.js` is written compactly, with `$` for `getElementById`. Match the existing style.
 - Put user text on the page with `textContent` or `value`, never `innerHTML`.
 - Item fields have short names in JavaScript and JSON (`cat`, `qty`, `mk`, `mode`) and longer ones in the database (`category`, `stock`, `markup`, `markup_type`). `SELECT` and `UPSERT` in `server.py` translate them.
-- Selling price and profit are calculated in `app.js` (`profit`, `sell`), never stored on items. Sales store a copy of the name, price and cost, so history doesn't change.
+- Selling price and profit are calculated in `app.js` (`profit`, `sell`), never stored on items. `sell` rounds up to a whole peso, so real profit is `sell` minus cost; `profit` is only the markup. Sales store a copy of the name, price and cost, so history doesn't change.
 - Colors must work in light and dark themes, and the layout on phone-sized screens.
 
 ## Before adding a feature

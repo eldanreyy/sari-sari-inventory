@@ -1,5 +1,7 @@
 # Sari-sari store inventory
 
+**Version 1.01**
+
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
 ## Getting started
@@ -24,30 +26,43 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
+## What's new in 1.01
+
+- **Add Sale:** record what a customer bought, and the stock goes down by itself.
+- **Daily sales:** see the sales, profit and pieces sold for any day, and undo a sale.
+- **Tabs:** Home, Inventory and Sales. Home shows today's sales and the items running low.
+- **Whole-peso prices:** selling prices are rounded up to the next peso.
+
 ## Using it
 
+The app has three tabs:
+
+- **Home:** the **Add Sale** button, today's sales, and the items running low (5 or fewer left).
+- **Inventory:** add, edit, search and sort items, and make backups.
+- **Sales:** the sales summary for any day, and undo.
+
 - **Add an item:** enter its name, category, stock, original price and markup. The selling price appears as you type.
-- **Make a sale:** click **Sell** on the item, enter how many, then click **Make sale**. The stock goes down by that amount. You can't sell more than you have in stock.
-- **See daily sales:** **Daily sales** shows the day's sales, profit and pieces sold. Click **Show items sold** for each item, or choose another date to see that day.
-- **Undo a sale:** under **Daily sales**, choose the day, click **Show each sale, or undo one**, then click **Undo** and **Confirm** within 3 seconds. The sale is removed and its stock is added back. If the item has been deleted, only the sale is removed.
+- **Make a sale:** on **Home**, click **Add Sale**. Search for what the customer bought, set how many of each item with **+** or by typing, then click **Save sale**. Each item shows its price and stock, and the total adds up at the bottom. The stock goes down by the amounts sold. You can't sell more than you have in stock.
+- **See daily sales:** the **Sales** tab shows the day's sales, profit and pieces sold. Click **Show items sold** for each item, or choose another date to see that day.
+- **Undo a sale:** in the **Sales** tab, choose the day, click **Show each sale, or undo one**, then click **Undo** and **Confirm** within 3 seconds. The sale is removed and its stock is added back. If the item has been deleted, only the sale is removed.
 - **Edit an item:** change any value in the list. It saves when you leave the box.
-- **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the profit stays the same, apart from rounding.
+- **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered. After an edit, the item moves to its new place once you click outside the list.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.
 
 A sale keeps the name and prices from when it was made, so editing or deleting an item later does not change past sales.
 
-The stock totals at the top always cover every item, even while you are searching.
+The stock totals in the **Inventory** tab always cover every item, even while you are searching.
 
 ## How prices are calculated
 
 | Markup type | Selling price | Example |
 | --- | --- | --- |
-| `%` | original price + (original price × markup ÷ 100) | ₱15.00 + 20% = ₱18.00 |
-| `₱` | original price + markup | ₱14.00 + ₱3.00 = ₱17.00 |
+| `%` | original price + (original price × markup ÷ 100) | ₱15.00 + 20% = ₱18 |
+| `₱` | original price + markup | ₱14.00 + ₱3.00 = ₱17 |
 
-Selling prices are rounded to the nearest centavo. A negative markup is allowed and is shown as a loss.
+Selling prices are always rounded up to the next whole peso, so ₱17.40 becomes ₱18. The profit shown includes the extra centavos. A negative markup is allowed and is shown as a loss.
 
 **Profit if all sold** is the stock value at selling price minus the stock value at original price.
 
