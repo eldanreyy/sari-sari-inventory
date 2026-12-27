@@ -20,6 +20,22 @@
 <p id="nodb" hidden>Not using the database: items here are saved only in this browser. To move them, click Download backup, open start.bat, then click Load backup on the page that opens.</p>
 <p id="status" role="status"></p>
 
+<section id="sales" aria-labelledby="salesTitle">
+<div class="bar"><h2 id="salesTitle">Daily sales</h2><input id="day" type="date" aria-label="Day to show"></div>
+<div class="stats">
+<div><b id="dTotal">₱0.00</b><span>Sales</span></div>
+<div><b id="dProfit">₱0.00</b><span>Profit</span></div>
+<div><b id="dQty">0</b><span>Pieces sold</span></div>
+</div>
+<p id="dNote">Loading sales…</p>
+<details id="dMore" hidden><summary>Show items sold</summary>
+<table><thead><tr><th>Item</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="dList"></tbody></table>
+</details>
+<details id="dEach" hidden><summary>Show each sale, or undo one</summary>
+<table><thead><tr><th>Item</th><th>Time</th><th>Sold</th><th>Sales</th><th></th></tr></thead><tbody id="dSales"></tbody></table>
+</details>
+</section>
+
 <form id="add">
 <label class="wide">Item name<input id="name" required maxlength="80" placeholder="e.g. Coke 290ml"></label>
 <label>Category<input id="cat" maxlength="40" list="cats" placeholder="e.g. Drinks"></label>
@@ -32,10 +48,20 @@
 <p id="preview"></p>
 
 <div class="tools"><input id="search" type="search" placeholder="Search item or category" aria-label="Search item or category"><select id="sort" aria-label="Sort items"><option value="added">Sort: Date added</option><option value="name">Sort: Name A to Z</option><option value="name-desc">Sort: Name Z to A</option><option value="stock">Sort: Stock, lowest first</option><option value="stock-desc">Sort: Stock, highest first</option></select><button id="export" type="button">Download backup</button><button id="import" type="button">Load backup</button><input id="file" type="file" accept=".json,application/json" hidden></div>
-<div class="head"><span>Item</span><span>Category</span><span>Stock</span><span>Original ₱</span><span>Markup</span><span>Selling price</span><span></span></div>
+<div class="head"><span>Item</span><span>Category</span><span>Stock</span><span>Original ₱</span><span>Markup</span><span>Selling price</span><span></span><span></span></div>
 <div id="list"></div>
 <div id="empty" class="empty">Loading your items…</div>
 </main>
+<dialog id="sale" aria-labelledby="saleName">
+<form id="saleForm">
+<h2 id="saleName"></h2>
+<p id="saleInfo"></p>
+<label>How many?<input id="saleQty" type="number" min="1" step="1" inputmode="numeric" required></label>
+<p id="saleTotal"></p>
+<p id="saleError" role="alert"></p>
+<div class="buttons"><button id="saleCancel" type="button">Cancel</button><button id="saleOk" class="primary" type="submit">Make sale</button></div>
+</form>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

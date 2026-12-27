@@ -4,7 +4,8 @@ const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
 const round=n=>Math.round((n+Number.EPSILON)*100)/100;
 const profit=i=>i.mode==='pct'?num(i.cost)*num(i.mk)/100:num(i.mk);
 const sell=i=>round(num(i.cost)+profit(i));
-const KEY='sari-inventory-v1';
+const KEY='sari-inventory-v1',SALES='sari-sales-v1';
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const items=new Map(),rows=new Map();
 const pending=new Set();
 let ready=false,useDb=true,busy=false,retry;
@@ -46,6 +47,18 @@ addEventListener('beforeunload',e=>{if(busy||pending.size)e.preventDefault()});
 function field(label,cls,el){const l=document.createElement('label');l.className=cls;const t=document.createElement('i');t.textContent=label;l.append(t,el);return l}
 function input(type,aria){const e=document.createElement('input');e.type=type;e.setAttribute('aria-label',aria);if(type==='number'){e.step=aria==='Stock'?'1':'0.01';e.inputMode='decimal';if(aria!=='Markup amount')e.min='0'}return e}
 
+// The first click asks to confirm. A second click within 3 seconds runs the action.
+function confirmButton(label,action){
+  const b=document.createElement('button');b.type='button';b.className='del';b.textContent=label;
+  let timer;
+  const disarm=()=>{clearTimeout(timer);b.classList.remove('armed');b.textContent=label};
+  b.addEventListener('click',()=>{
+    if(!b.classList.contains('armed')){b.classList.add('armed');b.textContent='Confirm';timer=setTimeout(disarm,3000);return}
+    disarm();action(b);
+  });
+  return b;
+}
+
 function makeRow(id){
   const r=document.createElement('div');r.className='row';
   const f={name:input('text','Item name'),cat:input('text','Category'),qty:input('number','Stock'),cost:input('number','Original price'),mk:input('number','Markup amount'),mode:document.createElement('select')};
@@ -53,8 +66,10 @@ function makeRow(id){
   f.mode.setAttribute('aria-label','Markup type');f.mode.add(new Option('%','pct'));f.mode.add(new Option('₱','php'));
   const mk=document.createElement('span');mk.className='mk';mk.append(f.mode,f.mk);
   const price=document.createElement('div');price.className='price';
-  const del=document.createElement('button');del.type='button';del.className='del';del.textContent='Delete';
-  r.append(field('Item','wide',f.name),field('Category','',f.cat),field('Stock','',f.qty),field('Original ₱','',f.cost),field('Markup','',mk),price,del);
+  const sale=document.createElement('button');sale.type='button';sale.className='sell primary';sale.textContent='Sell';
+  sale.addEventListener('click',()=>openSale(id));
+  const del=confirmButton('Delete',()=>{items.delete(id);write(id);render()});
+  r.append(field('Item','wide',f.name),field('Category','',f.cat),field('Stock','',f.qty),field('Original ₱','',f.cost),field('Markup','',mk),price,sale,del);
   for(const k of ['name','cat','qty','cost','mk']){
     f[k].addEventListener('change',()=>{
       const it={...items.get(id)};
@@ -70,12 +85,7 @@ function makeRow(id){
     it.mk=it.mode==='php'?round(p):(num(it.cost)?round(p/it.cost*100):0);
     items.set(id,it);write(id);render();
   });
-  let timer;
-  del.addEventListener('click',()=>{
-    if(!del.classList.contains('armed')){del.classList.add('armed');del.textContent='Confirm';timer=setTimeout(()=>{del.classList.remove('armed');del.textContent='Delete'},3000);return}
-    clearTimeout(timer);items.delete(id);write(id);render();
-  });
-  return {el:r,f,price};
+  return {el:r,f,price,sale};
 }
 
 const byAdded=(a,b)=>(a.created||0)-(b.created||0);
@@ -107,6 +117,7 @@ function render(){
     let row=rows.get(id);
     if(!row){row=makeRow(id);rows.set(id,row);$('list').append(row.el)}
     for(const k in row.f){const e=row.f[k],v=String(it[k]??'');if(document.activeElement!==e&&e.value!==v)e.value=v}
+    row.sale.disabled=num(it.qty)<1;row.sale.title=row.sale.disabled?'Out of stock':'';
     const gain=sell(it)-num(it.cost);
     row.price.textContent=peso(sell(it));
     const s=document.createElement('small');s.textContent=(gain<0?'Loss ':'Profit ')+peso(Math.abs(gain))+' each';if(gain<0)s.className='loss';row.price.append(s);
@@ -130,7 +141,7 @@ function render(){
 }
 
 function addItem(name,cat,qty,cost,mode,mk){
-  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const id=newId();
   items.set(id,{name,cat,qty,cost,mode,mk,created:Date.now()});write(id);render();
 }
 function preview(){
@@ -153,6 +164,116 @@ $('search').addEventListener('input',render);
 try{const v=localStorage.getItem('sari-sort');if(SORTS[v])$('sort').value=v}catch(e){}
 $('sort').addEventListener('change',()=>{order();try{localStorage.setItem('sari-sort',$('sort').value)}catch(e){}});
 $('list').addEventListener('focusout',()=>setTimeout(order));
+
+// Selling. The server records the sale and lowers the stock together.
+let selling;
+const localSales=()=>JSON.parse(localStorage.getItem(SALES)||'[]');
+function saleTotal(){
+  const it=items.get(selling.item),n=num($('saleQty').value);
+  $('saleTotal').textContent='Total: '+peso(sell(it)*n);
+}
+function openSale(item){
+  const it=items.get(item);
+  selling={id:newId(),item}; // Trying again reuses the id, so a sale is never counted twice.
+  $('saleName').textContent=it.name;
+  $('saleInfo').textContent=peso(sell(it))+' each, '+num(it.qty)+' in stock';
+  $('saleQty').value=1;$('saleQty').max=Math.floor(num(it.qty));
+  $('saleError').textContent='';saleTotal();
+  $('sale').showModal();$('saleQty').select();
+}
+// Save earlier changes before a sale or undo, so an older stock count can't replace the new one.
+async function settle(){
+  while(busy)await new Promise(r=>setTimeout(r,50));
+  if(pending.size)await flush();
+  return !busy&&!pending.size;
+}
+// Returns the stock left.
+async function saveSale(sale){
+  if(useDb)return (await api('/api/sales',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(sale)})).stock;
+  const left=num(items.get(sale.item).qty)-sale.qty;
+  localStorage.setItem(SALES,JSON.stringify([...localSales(),{...sale,sold:Date.now()}]));
+  return left;
+}
+$('saleQty').addEventListener('input',saleTotal);
+$('saleCancel').addEventListener('click',()=>$('sale').close());
+$('sale').addEventListener('cancel',e=>{if($('saleOk').disabled)e.preventDefault()});
+$('saleForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if($('saleOk').disabled)return;
+  const {id,item}=selling,qty=num($('saleQty').value);
+  $('saleOk').disabled=$('saleCancel').disabled=true;$('saleError').textContent='';
+  let sold=false;
+  if(!await settle())$('saleError').textContent='Your last change is not saved yet. Try again in a moment.';
+  else{
+    busy=true;
+    try{
+      const it=items.get(item);
+      const left=await saveSale({id,item,name:it.name,qty,price:sell(it),cost:num(it.cost)});
+      items.set(item,{...it,qty:left});sold=true;
+    }catch(e){$('saleError').textContent='Sale not saved: '+(e.status?e.message:useDb?'the database is not running. Try again.':'this browser could not save it.')}
+    busy=false;
+  }
+  $('saleOk').disabled=$('saleCancel').disabled=false;
+  if(!sold)return;
+  if(useDb)flush();else write(item);
+  $('sale').close();render();
+  $('day').value=today();showDay();
+});
+
+// Remove a sale and put its stock back.
+async function undoSale(s,button){
+  button.disabled=true;
+  let error='';
+  if(!await settle())error='Your last change is not saved yet. Try again in a moment.';
+  else{
+    busy=true;
+    try{
+      let undone=true;
+      if(useDb)({undone}=await api('/api/sales/'+encodeURIComponent(s.id),{method:'DELETE'}));
+      else localStorage.setItem(SALES,JSON.stringify(localSales().filter(x=>x.id!==s.id)));
+      const it=items.get(s.item);
+      if(undone&&it)items.set(s.item,{...it,qty:num(it.qty)+s.qty});
+    }catch(e){error='Sale not undone: '+(e.status?e.message:useDb?'the database is not running. Try again.':'this browser could not save it.')}
+    busy=false;
+  }
+  button.disabled=false;
+  if(error){$('dNote').textContent=error;return}
+  if(useDb)flush();else if(items.has(s.item))write(s.item);
+  render();showDay();
+}
+
+// Daily sales summary
+const today=()=>new Date().toLocaleDateString('en-CA');
+async function showDay(){
+  const day=$('day').value||today();$('day').value=day;
+  const from=new Date(day+'T00:00'),to=new Date(from);to.setDate(to.getDate()+1);
+  let list,note='';
+  try{list=useDb?await api('/api/sales?from='+from.getTime()+'&to='+to.getTime()):localSales().filter(s=>s.sold>=from&&s.sold<to)}
+  catch(e){list=[];note='The sales for this day could not be read. Choose the day again to retry.'}
+  if($('day').value!==day)return; // Another day was chosen while this one loaded.
+  const all={qty:0,total:0,profit:0},byItem=new Map();
+  for(const s of list){
+    const row=byItem.get(s.item)||{qty:0,total:0,profit:0};
+    row.name=s.name;byItem.set(s.item,row);
+    for(const t of [all,row]){t.qty+=s.qty;t.total+=s.qty*s.price;t.profit+=s.qty*(s.price-s.cost)}
+  }
+  $('dTotal').textContent=note?'–':peso(all.total);$('dProfit').textContent=note?'–':peso(round(all.profit));$('dQty').textContent=note?'–':all.qty;
+  $('dNote').textContent=note||(list.length?'':'No sales on this day.');
+  $('dMore').hidden=$('dEach').hidden=!list.length;
+  $('dSales').replaceChildren(...[...list].reverse().map(s=>{
+    const tr=document.createElement('tr'),time=new Date(s.sold).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'});
+    for(const v of [s.name,time,s.qty,peso(s.qty*s.price)])tr.insertCell().textContent=v;
+    const undo=confirmButton('Undo',b=>undoSale(s,b));undo.title='Undo sale of '+s.name+' at '+time;
+    tr.insertCell().append(undo);
+    return tr;
+  }));
+  $('dList').replaceChildren(...[...byItem.values()].sort((a,b)=>b.total-a.total).map(r=>{
+    const tr=document.createElement('tr');
+    for(const v of [r.name,r.qty,peso(r.total),peso(round(r.profit))])tr.insertCell().textContent=v;
+    return tr;
+  }));
+}
+$('day').addEventListener('change',showDay);
 
 // Backup files hold [id, item] pairs, the same format as localStorage.
 $('export').addEventListener('click',()=>{
@@ -199,5 +320,6 @@ async function load(){
   $('nodb').hidden=useDb;
   ready=true;
   render();
+  showDay();
 }
 load();

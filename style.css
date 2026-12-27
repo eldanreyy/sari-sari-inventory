@@ -27,14 +27,40 @@ label{display:block;font-size:12px;color:var(--mute);min-width:0}
 #preview{margin:6px 0 20px;color:var(--mute)}
 @media (max-width:760px){form{grid-template-columns:1fr 1fr}form .wide{grid-column:1/-1}}
 
+h2{font:700 20px/1.2 "Baloo 2",system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
+#sales{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:20px}
+#sales .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#sales .bar input{width:auto}
+#sales .stats{border:0;padding:0;margin:8px 0 0}
+#dNote{margin:8px 0 0;color:var(--mute)}
+#dNote:empty{display:none}
+#sales details{margin-top:10px}
+#sales summary{cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:right;padding:6px 0 6px 10px;border-top:1px solid var(--line)}
+th{font-size:12px;color:var(--mute);border-top:0}
+th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
+
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(340px,calc(100vw - 32px))}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+#saleForm{display:block;border:0;padding:0}
+#saleInfo{margin:2px 0 12px;color:var(--mute)}
+#saleTotal{margin:12px 0;font-size:21px;font-weight:700}
+#saleError{margin:0 0 12px;color:var(--bad)}
+#saleError:empty{display:none}
+.buttons{display:flex;gap:10px;justify-content:flex-end}
+button:disabled{opacity:.45;cursor:default}
+
 #nodb{background:var(--sun);color:var(--sunink);border-radius:6px;padding:8px 12px;margin:0 0 12px}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
 .tools input{flex:1 1 220px;width:auto}
 .tools select{width:auto}
-.head,.row{display:grid;grid-template-columns:2fr 1.2fr .7fr 1fr 1.4fr 1.1fr 84px;gap:8px;align-items:center}
+.head,.row{display:grid;grid-template-columns:2fr 1.2fr .7fr 1fr 1.4fr 1.1fr 62px 84px;gap:8px;align-items:center}
 .head{font-size:12px;color:var(--mute);font-weight:700;padding:0 10px 6px}
 .row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
 .row label>i{display:none;font-style:normal}
+.sell{padding-inline:8px}
+#dSales .del{padding:4px 8px}
 .price{font-size:18px;font-weight:700}
 .price small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
 .price small.loss{color:var(--bad);font-weight:700}
@@ -44,5 +70,5 @@ label{display:block;font-size:12px;color:var(--mute);min-width:0}
 .head{display:none}
 .row{grid-template-columns:1fr 1fr}
 .row label>i{display:block}
-.row .wide{grid-column:1/-1}
+.row .wide,.row .price{grid-column:1/-1}
 }

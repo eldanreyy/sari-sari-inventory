@@ -1,4 +1,4 @@
-"""Serves the inventory page and stores its items in a SQLite database.
+"""Serves the inventory page and stores its items and sales in a SQLite database.
 
 desktop.py shows the page in its own window. To use a browser instead, run
 start.bat, or: python server.py
@@ -10,12 +10,13 @@ import math
 import os
 import sqlite3
 import sys
+import time
 import urllib.request
 import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import parse_qs, unquote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 # A fixed folder, so the window app and the browser version share one inventory.
@@ -38,7 +39,17 @@ CREATE TABLE IF NOT EXISTS items (
     markup_type TEXT NOT NULL CHECK (markup_type IN ('pct', 'php')),
     markup      REAL NOT NULL DEFAULT 0,
     created     INTEGER NOT NULL DEFAULT 0  -- milliseconds since 1970
-)
+);
+-- The name, price and cost are copied, so later item changes don't alter past sales.
+CREATE TABLE IF NOT EXISTS sales (
+    id      TEXT PRIMARY KEY,
+    item_id TEXT NOT NULL,
+    name    TEXT NOT NULL,
+    qty     INTEGER NOT NULL CHECK (qty > 0),
+    price   REAL NOT NULL CHECK (price >= 0),
+    cost    REAL NOT NULL CHECK (cost >= 0),
+    sold    INTEGER NOT NULL  -- milliseconds since 1970
+);
 """
 UPSERT = """
 INSERT INTO items (id, name, category, stock, cost, markup_type, markup, created)
@@ -52,6 +63,16 @@ SELECT = """
 SELECT id, name, category AS cat, stock AS qty, cost,
        markup_type AS mode, markup AS mk, created
 FROM items ORDER BY created, rowid
+"""
+# Does nothing if this sale was already saved, so the page can safely send it again.
+ADD_SALE = """
+INSERT INTO sales (id, item_id, name, qty, price, cost, sold)
+VALUES (:id, :item, :name, :qty, :price, :cost, :sold)
+ON CONFLICT (id) DO NOTHING
+"""
+SELECT_SALES = """
+SELECT id, item_id AS item, name, qty, price, cost, sold
+FROM sales WHERE sold >= ? AND sold < ? ORDER BY sold, rowid
 """
 
 
@@ -77,6 +98,29 @@ def clean(item):
         raise ValueError("Markup type must be 'pct' or 'php'.")
     if out["qty"] < 0 or out["cost"] < 0:
         raise ValueError("Stock and original price can't be negative.")
+    return out
+
+
+def clean_sale(sale):
+    """Return a checked copy of a sale sent by the page, or raise ValueError."""
+    if not isinstance(sale, dict):
+        raise ValueError("The sale must be an object.")
+    out = {}
+    for key in ("id", "item", "name"):
+        value = sale.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"'{key}' must be text.")
+        out[key] = value.strip()
+    for key in ("qty", "price", "cost"):
+        value = sale.get(key)
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"'{key}' must be a number.")
+        out[key] = value
+    if out["qty"] < 1 or out["qty"] != int(out["qty"]):
+        raise ValueError("Enter a whole number, 1 or more.")
+    if out["price"] < 0 or out["cost"] < 0:
+        raise ValueError("The price can't be negative.")
+    out["qty"] = int(out["qty"])
     return out
 
 
@@ -113,24 +157,33 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_request(self.get)
 
     def do_POST(self):
-        self.handle_request(self.save)
+        self.handle_request(self.post)
 
     def do_DELETE(self):
         self.handle_request(self.delete)
 
     def get(self):
-        path = self.path.split("?")[0]
+        url = urlsplit(self.path)
+        path = url.path
         if path == "/api/items":
             with self.connect() as db:
                 return self.reply(200, [dict(row) for row in db.execute(SELECT)])
+        if path == "/api/sales":
+            query = parse_qs(url.query)
+            try:
+                period = int(query["from"][0]), int(query["to"][0])
+            except (KeyError, ValueError):
+                raise ValueError("Send 'from' and 'to' times in milliseconds.") from None
+            with self.connect() as db:
+                return self.reply(200, [dict(row) for row in db.execute(SELECT_SALES, period)])
         if path in PAGES:
             name, kind = PAGES[path]
             return self.reply(200, (HERE / name).read_bytes(), kind)
         self.reply(404, {"error": "Not found"})
 
-    def save(self):
-        """Add or update a list of items. Either all are saved or none."""
-        if self.path != "/api/items":
+    def post(self):
+        action = {"/api/items": self.save, "/api/sales": self.sell}.get(self.path)
+        if not action:
             return self.reply(404, {"error": "Not found"})
         # Browsers won't let another website send this type without permission.
         if self.headers.get_content_type() != "application/json":
@@ -138,7 +191,10 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", 0))
         if not 0 < length <= MAX_BODY:
             return self.reply(413, {"error": "Too much or no data."})
-        items = json.loads(self.rfile.read(length))
+        action(json.loads(self.rfile.read(length)))
+
+    def save(self, items):
+        """Add or update a list of items. Either all are saved or none."""
         if not isinstance(items, list):
             raise ValueError("Send a list of items.")
         items = [clean(item) for item in items]
@@ -146,7 +202,35 @@ class Handler(BaseHTTPRequestHandler):
             db.executemany(UPSERT, items)
         self.reply(200, {"saved": len(items)})
 
+    def sell(self, sale):
+        """Record a sale and take it out of stock. Either both happen or neither."""
+        sale = {**clean_sale(sale), "sold": int(time.time() * 1000)}
+        with self.connect() as db, db:
+            if db.execute(ADD_SALE, sale).rowcount:
+                taken = db.execute(
+                    "UPDATE items SET stock = stock - :qty WHERE id = :item AND stock >= :qty", sale
+                ).rowcount
+                if not taken:
+                    # Raising undoes the sale that was just added.
+                    row = db.execute("SELECT stock FROM items WHERE id = :item", sale).fetchone()
+                    raise ValueError(f"Only {row['stock']:g} left in stock." if row
+                                     else "This item is no longer in the inventory.")
+            row = db.execute("SELECT stock FROM items WHERE id = :item", sale).fetchone()
+        self.reply(200, {"stock": row["stock"] if row else 0})
+
+    def undo_sale(self, sale_id):
+        """Remove a sale and put its stock back. Repeating this changes nothing."""
+        with self.connect() as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            sale = db.execute("SELECT item_id, qty FROM sales WHERE id = ?", (sale_id,)).fetchone()
+            if sale:
+                db.execute("DELETE FROM sales WHERE id = ?", (sale_id,))
+                db.execute("UPDATE items SET stock = stock + ? WHERE id = ?", (sale["qty"], sale["item_id"]))
+        self.reply(200, {"undone": bool(sale)})
+
     def delete(self):
+        if self.path.startswith("/api/sales/"):
+            return self.undo_sale(unquote(self.path[len("/api/sales/"):]))
         prefix = "/api/items/"
         if not self.path.startswith(prefix):
             return self.reply(404, {"error": "Not found"})
@@ -168,7 +252,7 @@ class Server(ThreadingHTTPServer):
         self.db_path = str(db_path)
         Path(db_path).resolve().parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.db_path)) as db, db:
-            db.execute(SCHEMA)
+            db.executescript(SCHEMA)
 
 
 def already_running(url):
