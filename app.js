@@ -214,6 +214,27 @@ function choices(box,setting,list){
 }
 choices('palettes','palette',PALETTES);choices('themes','theme',THEMES);
 
+// The version comes from server.py. Opened directly as a file, the page can't know it.
+if(location.protocol!=='file:')api('/api/version').then(v=>{$('versionTitle').textContent='Version '+v.version}).catch(()=>{});
+
+// desktop.py calls this when GitHub has a newer version. A sale being entered is finished first.
+function offerUpdate(version){
+  if($('sale').open){$('sale').addEventListener('close',()=>offerUpdate(version),{once:true});return}
+  $('updateTitle').textContent='Update to v'+version+' available. Install now?';
+  $('updateNote').textContent='Your items and sales are kept. If you choose Later, the app asks again the next time you open it.';
+  $('update').showModal();
+}
+let updating=false;
+$('updateLater').addEventListener('click',()=>$('update').close());
+$('update').addEventListener('cancel',e=>{if(updating)e.preventDefault()});
+$('updateInstall').addEventListener('click',async()=>{
+  updating=$('updateLater').disabled=$('updateInstall').disabled=true;$('updateNote').textContent='Downloading the update. This can take a few minutes…';
+  let note;
+  // Save the last change first, so the backup has it.
+  try{note=!await settle()?'Your last change is not saved yet. Try again in a moment.':await pywebview.api.install_update()}catch(e){note='The update could not be installed.'}
+  updating=$('updateLater').disabled=$('updateInstall').disabled=false;$('updateNote').textContent=note;
+});
+
 // Add Sale window. The server records the sale and lowers the stock together.
 let picked; // Item id -> how many, and the sale's own id. Trying again reuses that id, so a sale is never counted twice.
 const localSales=()=>JSON.parse(localStorage.getItem(SALES)||'[]');

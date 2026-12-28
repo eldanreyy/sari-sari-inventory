@@ -18,6 +18,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+# The only place the version is set. The GitHub release tag is the same with a "v" in front.
+APP_VERSION = "1.0.4"
 HERE = Path(__file__).resolve().parent
 # A fixed folder, so the window app and the browser version share one inventory.
 DATA = Path(os.environ["LOCALAPPDATA"]) / "SariSariInventory" if "LOCALAPPDATA" in os.environ else HERE
@@ -165,6 +167,8 @@ class Handler(BaseHTTPRequestHandler):
     def get(self):
         url = urlsplit(self.path)
         path = url.path
+        if path == "/api/version":
+            return self.reply(200, {"version": APP_VERSION})
         if path == "/api/items":
             with self.connect() as db:
                 return self.reply(200, [dict(row) for row in db.execute(SELECT)])

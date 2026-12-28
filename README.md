@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.03**
+**Version 1.0.4**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -12,9 +12,15 @@ Download `SariSariInventory.exe` from the [latest release](../../releases/latest
 
 The app is not signed, so Windows may show "Windows protected your PC". If you trust the source, click **More info**, then **Run anyway**.
 
-Add your first item, or click **Or try 3 sample items** to see how it works. An internet connection is only needed to load the custom fonts.
+Add your first item, or click **Or try 3 sample items** to see how it works. An internet connection is only needed to load the custom fonts and to get updates.
 
 The app uses Microsoft Edge WebView2, which comes with Windows 11 and most Windows 10 computers. If it is missing, the app shows where to download it.
+
+### Updates
+
+When the app opens, it checks GitHub for a newer version. If there is one, it asks whether to install it. Click **Install**, and the app downloads the update, closes and opens again as the new version. Click **Later** to be asked the next time you open it. Your items and sales are kept, and the app saves a copy of them first (see [Backups](#backups)).
+
+This works in the app, not in the browser version.
 
 ### Using a browser instead
 
@@ -28,26 +34,33 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.03
+## What's new in 1.0.4
 
-- **Light or dark:** choose light or dark in the **Settings** tab, or keep the same as Windows.
+- **Automatic updates:** when there is a new version, the app asks whether to install it, then closes and opens again as the new version.
+- **Safety copy:** your items and sales are copied before each update. The newest 5 copies are kept.
+
+If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
 
-### 1.02
+### 1.0.3
+
+- **Light or dark:** choose light or dark in the **Settings** tab, or keep the same as Windows.
+
+### 1.0.2
 
 - **Color themes:** choose from six sets of colors. Each has a light and a dark version.
 - **Settings tab:** change the color theme and see what changed in each version.
 
-### 1.01
+### 1.0.1
 
 - **Add Sale:** record what a customer bought, and the stock goes down by itself.
 - **Daily sales:** see the sales, profit and pieces sold for any day, and undo a sale.
 - **Tabs:** Home, Inventory and Sales. Home shows today's sales and the items running low.
 - **Whole-peso prices:** selling prices are rounded up to the next peso.
 
-### 1.00
+### 1.0.0
 
 - **First version:** keep a list of items with their stock, prices, markup and profit, and make backups.
 
@@ -103,6 +116,8 @@ If you open `index.html` directly, the page can't use the database. It shows a n
 - Click **Download backup** to save all items to a file.
 - Click **Load backup** to add the items from a backup file. Items you already have are replaced with the details in the backup; other items are kept.
 
+Before each update, the app also copies the whole database, including sales, to `%LOCALAPPDATA%\SariSariInventory\backups`. The newest 5 copies are kept.
+
 Backup files contain items only, not sales. To keep the sales too, copy `inventory.db` while the inventory is closed.
 
 ### Database tables
@@ -136,12 +151,14 @@ The `sales` table:
 | --- | --- |
 | `dist/SariSariInventory.exe` | The finished app (created when you build it; not in the repository) |
 | `desktop.py` | Shows the inventory in its own window |
+| `update.py` | Checks GitHub for a newer version and installs it |
 | `start.bat` | Opens the inventory in a browser instead |
 | `server.py` | Serves the page and reads and writes the database |
 | `index.html` | Page structure and the add-item and sale forms |
 | `style.css` | Layout, phone-sized screens, color themes, and light and dark versions |
 | `app.js` | Price calculations, the item list, sales, search, sorting, settings, saving and backups |
 | `icon.ico` | App icon |
+| `RELEASING.md` | Steps for releasing a new version |
 
 ## Rebuilding the app
 

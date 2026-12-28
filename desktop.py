@@ -1,11 +1,14 @@
 """Shows the inventory in its own Windows window. This is what the .exe runs."""
 import ctypes
+import json
+import sys
 import threading
 import time
 
 import webview
 
 import server
+import update
 
 TITLE = "Sari-Sari Inventory"
 # Keep the port the same between runs: the saved sort order belongs to the address.
@@ -14,6 +17,8 @@ ALREADY_EXISTS = 183
 SW_RESTORE = 9
 # Leaves the box being edited, which saves it, then reports whether anything is unsaved.
 UNSAVED = "(document.activeElement && document.activeElement.blur(), ready && useDb && (busy || pending.size > 0))"
+
+FINISH = "The update will finish when you close the app."
 
 user32 = ctypes.WinDLL("user32")
 user32.FindWindowW.restype = ctypes.c_void_p
@@ -75,6 +80,43 @@ def save_before_closing(window):
     window.events.closing += on_closing
 
 
+def offer_updates(window):
+    """Look for a newer version in the background. If there is one, the page asks whether to install it."""
+    found = None
+    installing = False
+
+    def install_update():
+        """The page calls this when Install is clicked, and shows the text it returns."""
+        nonlocal installing
+        if installing:
+            return FINISH
+        try:
+            update.backup(server.DATA / "inventory.db")
+        except Exception:
+            return "Your inventory could not be backed up, so the update was not installed."
+        try:
+            new_exe = update.download(found)
+        except Exception:
+            return "The update could not be downloaded. Check your internet connection and try again."
+        try:
+            update.install(new_exe)
+        except Exception:
+            return "The app could not be replaced. Move it to another folder, such as Documents, and try again."
+        installing = True
+        window.destroy()  # Goes through save_before_closing, so nothing unsaved is lost.
+        return FINISH
+
+    def look():
+        nonlocal found
+        found = update.check()
+        if found:
+            window.events.loaded.wait()
+            window.evaluate_js(f"offerUpdate({json.dumps(found['version'])})")
+
+    window.expose(install_update)
+    threading.Thread(target=look, daemon=True).start()
+
+
 def main():
     mutex = kernel32.CreateMutexW(None, False, "SariSariInventoryApp")
     if mutex and ctypes.get_last_error() == ALREADY_EXISTS:
@@ -95,6 +137,9 @@ def main():
         TITLE, f"http://127.0.0.1:{web.server_port}/", width=1120, height=760, min_size=(380, 480)
     )
     save_before_closing(window)
+    # Only the built .exe can be updated, so python desktop.py doesn't look for updates.
+    if getattr(sys, "frozen", False):
+        offer_updates(window)
     webview.start(private_mode=False, storage_path=str(server.DATA / "window"))
 
 

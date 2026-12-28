@@ -85,25 +85,30 @@
 <div id="themes" role="radiogroup" aria-labelledby="themeTitle"></div>
 </section>
 <section class="card" aria-labelledby="versionTitle">
-<h2 id="versionTitle">Version 1.03</h2>
+<h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
-<h3>Version 1.03 <small>December 28, 2026</small></h3>
+<h3>Version 1.0.4 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Automatic updates:</b> when there is a new version, the app asks whether to install it, then closes and opens again as the new version.</li>
+<li><b>Safety copy:</b> your items and sales are copied before each update. The newest 5 copies are kept.</li>
+</ul>
+<h3>Version 1.0.3 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Light or dark:</b> choose light or dark in the Settings tab, or keep the same as Windows.</li>
 </ul>
-<h3>Version 1.02 <small>December 28, 2026</small></h3>
+<h3>Version 1.0.2 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Color themes:</b> choose from six sets of colors. Each has a light and a dark version.</li>
 <li><b>Settings tab:</b> change the color theme and see what changed in each version.</li>
 </ul>
-<h3>Version 1.01 <small>December 27, 2026</small></h3>
+<h3>Version 1.0.1 <small>December 27, 2026</small></h3>
 <ul>
 <li><b>Add Sale:</b> record what a customer bought, and the stock goes down by itself.</li>
 <li><b>Daily sales:</b> see the sales, profit and pieces sold for any day, and undo a sale.</li>
 <li><b>Tabs:</b> Home, Inventory and Sales. Home shows today's sales and the items running low.</li>
 <li><b>Whole-peso prices:</b> selling prices are rounded up to the next peso.</li>
 </ul>
-<h3>Version 1.00 <small>December 27, 2026</small></h3>
+<h3>Version 1.0.0 <small>December 27, 2026</small></h3>
 <ul>
 <li><b>First version:</b> keep a list of items with their stock, prices, markup and profit, and make backups.</li>
 </ul>
@@ -120,6 +125,11 @@
 <p id="saleError" role="alert"></p>
 <div class="buttons"><button id="saleCancel" type="button">Cancel</button><button id="saleOk" class="primary" type="submit">Save sale</button></div>
 </form>
+</dialog>
+<dialog id="update" aria-labelledby="updateTitle">
+<h2 id="updateTitle"></h2>
+<p id="updateNote" role="status"></p>
+<div class="buttons"><button id="updateLater" type="button">Later</button><button id="updateInstall" class="primary" type="button">Install</button></div>
 </dialog>
 <script src="app.js"></script>
 </body>

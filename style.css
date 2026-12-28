@@ -87,6 +87,7 @@ dialog::backdrop{background:rgb(0 0 0/.5)}
 #saleTotal{margin:12px 0;font-size:21px;font-weight:700}
 #saleError{margin:0 0 12px;color:var(--bad)}
 #saleError:empty{display:none}
+#updateNote{margin:12px 0;color:var(--mute)}
 .buttons{display:flex;gap:10px;justify-content:flex-end}
 button:disabled{opacity:.45;cursor:default}
 
