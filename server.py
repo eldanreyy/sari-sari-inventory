@@ -5,28 +5,46 @@ start.bat, or: python server.py
 Only this computer can connect to it.
 """
 import argparse
+import base64
+import collections
 import difflib
+import http.client
 import json
 import math
 import os
+import re
 import sqlite3
 import sys
+import threading
 import time
+import unicodedata
+import urllib.error
 import urllib.request
+import uuid
 import webbrowser
 from contextlib import closing, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 # The only place the version is set. The GitHub release tag is the same with a "v" in front.
-APP_VERSION = "1.0.8"
+APP_VERSION = "1.0.9"
 HERE = Path(__file__).resolve().parent
 # A fixed folder, so the window app and the browser version share one inventory.
 DATA = Path(os.environ["LOCALAPPDATA"]) / "SariSariInventory" if "LOCALAPPDATA" in os.environ else HERE
 SIMILAR = 0.75  # How alike two names must be, from 0 to 1, to ask "Did you mean ...?"
 MAX_BODY = 10 * 1024 * 1024
 KEEP_BACKUPS = 5
+MAX_IMAGE = 1024 * 1024  # The page shrinks images to 400 px first, so they are far smaller than this.
+IMAGE_NAME = re.compile(r"[0-9a-f]{32}\.(jpg|webp)")
+IMAGE_KINDS = {"jpg": "image/jpeg", "webp": "image/webp"}
+# Open Food Facts allows 10 searches a minute, and may block computers that send more.
+OFF_SEARCH = "https://world.openfoodfacts.org/cgi/search.pl?"
+OFF_PRODUCT = "https://world.openfoodfacts.org/product/"
+OFF_PHOTO = re.compile(r"https://images\.openfoodfacts\.(org|net)/images/products/[\w/.-]+\.jpg")
+OFF_AGENT = {"User-Agent": "SariSariInventory/1.0"}
+OFF_PER_MINUTE = 9
+SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*(ml|l|liters?|litres?|kg|g|grams?|oz|pcs?)\b")
 # Only these files are served, so the database itself can't be downloaded.
 PAGES = {
     "/": ("index.html", "text/html"),
@@ -44,7 +62,9 @@ CREATE TABLE IF NOT EXISTS items (
     cost        REAL NOT NULL DEFAULT 0 CHECK (cost >= 0),
     markup_type TEXT NOT NULL CHECK (markup_type IN ('pct', 'php')),
     markup      REAL NOT NULL DEFAULT 0,
-    created     INTEGER NOT NULL DEFAULT 0  -- milliseconds since 1970
+    created     INTEGER NOT NULL DEFAULT 0,  -- milliseconds since 1970
+    image_file   TEXT,  -- a file name in the images folder
+    image_source TEXT   -- the web page the image came from, if any
 );
 -- The name, price and cost are copied, so later item changes don't alter past sales.
 CREATE TABLE IF NOT EXISTS sales (
@@ -57,6 +77,7 @@ CREATE TABLE IF NOT EXISTS sales (
     sold    INTEGER NOT NULL  -- milliseconds since 1970
 );
 """
+# Leaves the image alone. Only save_image and merge change it.
 UPSERT = """
 INSERT INTO items (id, name, category, stock, cost, markup_type, markup, created)
 VALUES (:id, :name, :cat, :qty, :cost, :mode, :mk, :created)
@@ -67,7 +88,7 @@ ON CONFLICT (id) DO UPDATE SET
 """
 SELECT = """
 SELECT id, name, category AS cat, stock AS qty, cost,
-       markup_type AS mode, markup AS mk, created
+       markup_type AS mode, markup AS mk, created, image_file AS img, image_source AS src
 FROM items ORDER BY created, rowid
 """
 # Does nothing if this sale was already saved, so the page can safely send it again.
@@ -99,6 +120,77 @@ def backup(db_path, prefix="inventory"):
         with suppress(OSError):
             old.unlink()
     return copy
+
+
+def add_image_columns(db_path):
+    """Add the image columns to a database made by 1.0.8 or older, after copying it."""
+    with closing(sqlite3.connect(db_path, timeout=10)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        columns = {column[1] for column in db.execute("PRAGMA table_info(items)")}
+        missing = [name for name in ("image_file", "image_source") if name not in columns]
+        if missing:
+            backup(db_path, "before-images")
+        for name in missing:
+            db.execute(f"ALTER TABLE items ADD COLUMN {name} TEXT")
+
+
+def image_type(data):
+    """The file ending for this image, or ValueError if it isn't a JPEG or WebP."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    raise ValueError("That file is not a picture the app can use.")
+
+
+class WebError(Exception):
+    """Open Food Facts could not be used. The status is 502 when offline and 503 when it is busy."""
+
+    def __init__(self, status, text):
+        super().__init__(text)
+        self.status = status
+
+
+def download(url, limit):
+    """Read a file from Open Food Facts, or raise WebError with a message to show."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=OFF_AGENT), timeout=30) as r:
+            data = r.read(limit + 1)
+    except (urllib.error.HTTPError, TimeoutError):
+        raise WebError(503, "Open Food Facts is busy right now. Try again in a minute.") from None
+    except (OSError, http.client.HTTPException) as e:
+        if isinstance(getattr(e, "reason", None), TimeoutError):
+            raise WebError(503, "Open Food Facts is not answering. Try again in a minute.") from None
+        raise WebError(502, "Open Food Facts could not be reached. Check your internet connection.") from None
+    if len(data) > limit:
+        raise WebError(503, "Open Food Facts sent something the app can't use.")
+    return data
+
+
+def words_and_sizes(text):
+    """The words of a product name, and its sizes in one unit, so 1L and 1000 ml are the same."""
+    text = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    sizes = set()
+    for amount, unit in SIZE.findall(text):
+        amount = float(amount) * (1000 if unit == "kg" or unit[0] == "l" else 1)
+        sizes.add((round(amount, 2), {"k": "g", "l": "ml", "m": "ml"}.get(unit[0], unit[0])))
+    return set(re.findall(r"[a-z0-9]+", SIZE.sub(" ", text).replace("'", ""))), sizes
+
+
+def is_clear(name, product, brands, quantity):
+    """Whether this can only be the same product: the same words apart from the brand, and the same size."""
+    words, sizes = words_and_sizes(name)
+    title, title_sizes = words_and_sizes(product)
+    brand = words_and_sizes(brands)[0]
+    return bool(title) and words <= title | brand and title <= words | brand and sizes <= (
+        title_sizes | words_and_sizes(quantity)[1])
+
+
+def search_names(name):
+    """What to search for: the name as typed, then without sizes and notes in brackets."""
+    full = " ".join(re.sub(r"[^\w.'&-]+", " ", name).split())
+    short = " ".join(re.sub(r"[^\w'&-]+", " ", SIZE.sub(" ", re.sub(r"\(.*?\)", " ", name.lower()))).split())
+    return full, short or full
 
 
 def name_key(name):
@@ -219,13 +311,13 @@ class Handler(BaseHTTPRequestHandler):
         db.row_factory = sqlite3.Row
         return closing(db)
 
-    def reply(self, status, body, kind="application/json"):
+    def reply(self, status, body, kind="application/json; charset=utf-8", cache="no-store"):
         if not isinstance(body, bytes):
             body = json.dumps(body).encode()
         self.send_response(status)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(body)
 
@@ -238,6 +330,8 @@ class Handler(BaseHTTPRequestHandler):
             action()
         except NameTaken as e:
             self.reply(409, {"error": str(e), "item": e.item_id, "other": e.other_id})
+        except WebError as e:
+            self.reply(e.status, {"error": str(e)})
         except ValueError as e:
             self.reply(400, {"error": str(e)})
         except (sqlite3.Error, OverflowError) as e:
@@ -277,13 +371,24 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Send 'from' and 'to' times in milliseconds.") from None
             with self.connect() as db:
                 return self.reply(200, [dict(row) for row in db.execute(SELECT_SALES, period)])
+        if path == "/api/photo":
+            address = parse_qs(url.query).get("url", [""])[0]
+            if not OFF_PHOTO.fullmatch(address):
+                raise ValueError("Only Open Food Facts photos can be shown.")
+            data = download(address, MAX_IMAGE)
+            return self.reply(200, data, IMAGE_KINDS[image_type(data)], "private, max-age=86400")
+        if path.startswith("/images/"):
+            return self.send_image(path[len("/images/"):])
         if path in PAGES:
             name, kind = PAGES[path]
-            return self.reply(200, (HERE / name).read_bytes(), kind)
+            return self.reply(200, (HERE / name).read_bytes(), kind + "; charset=utf-8")
         self.reply(404, {"error": "Not found"})
 
     def post(self):
-        action = {"/api/items": self.save, "/api/sales": self.sell, "/api/merge": self.merge}.get(self.path)
+        action = {
+            "/api/items": self.save, "/api/sales": self.sell, "/api/merge": self.merge, "/api/image": self.save_image,
+            "/api/find-image": self.find_image,
+        }.get(self.path)
         if not action:
             return self.reply(404, {"error": "Not found"})
         # Browsers won't let another website send this type without permission.
@@ -313,6 +418,80 @@ class Handler(BaseHTTPRequestHandler):
                     other = db.execute("SELECT id, name FROM items WHERE name_key = ?", (key,)).fetchone()
                     raise NameTaken(item["id"], other["id"], other["name"]) from None
         self.reply(200, {"saved": len(items)})
+
+    def send_image(self, name):
+        # Only names made by save_image are allowed, so no other file can be reached.
+        if IMAGE_NAME.fullmatch(name):
+            with suppress(OSError):
+                data = (self.server.images / name).read_bytes()
+                # A new image always gets a new name, so the browser can keep this one.
+                return self.reply(200, data, IMAGE_KINDS[name.rsplit(".")[-1]], "private, max-age=31536000, immutable")
+        self.reply(404, {"error": "Not found"})
+
+    def drop_image(self, name):
+        """Delete an image file that no item uses anymore. If it can't be deleted, it only takes up space."""
+        if name and IMAGE_NAME.fullmatch(name):
+            with suppress(OSError):
+                (self.server.images / name).unlink()
+
+    def save_image(self, image):
+        """Save {id, data, source} as the item's image, replacing any earlier one. The data is base64."""
+        if not isinstance(image, dict) or not all(isinstance(image.get(key), str) for key in ("id", "data")):
+            raise ValueError("Send an item id and an image.")
+        source = image.get("source") or None
+        if source and not (isinstance(source, str) and source.startswith(OFF_PRODUCT)):
+            raise ValueError("The image source must be an Open Food Facts product.")
+        data = base64.b64decode(image["data"], validate=True)
+        if len(data) > MAX_IMAGE:
+            raise ValueError("That picture is too big.")
+        name = f"{uuid.uuid4().hex}.{image_type(data)}"
+        try:
+            self.server.images.mkdir(exist_ok=True)
+            (self.server.images / name).write_bytes(data)
+        except OSError:
+            self.drop_image(name)
+            return self.reply(500, {"error": "The picture could not be saved on this computer."})
+        try:
+            with self.connect() as db, db:
+                db.execute("BEGIN IMMEDIATE")
+                old = db.execute("SELECT image_file FROM items WHERE id = ?", (image["id"],)).fetchone()
+                if not old:
+                    raise ValueError("This product is no longer in the inventory.")
+                db.execute(
+                    "UPDATE items SET image_file = ?, image_source = ? WHERE id = ?", (name, source, image["id"])
+                )
+        except BaseException:
+            self.drop_image(name)
+            raise
+        self.drop_image(old["image_file"])
+        self.reply(200, {"img": name, "src": source})
+
+    def find_image(self, query):
+        """Find up to 5 photos on Open Food Facts for {name}. Products sold in the Philippines come first."""
+        name = query.get("name") if isinstance(query, dict) else None
+        if not isinstance(name, str) or not name.strip() or len(name) > 200:
+            raise ValueError("Type a product name to search for.")
+        full, short = search_names(name)
+        photos, searches = [], 0
+        # Each search is only tried if the ones before found no photo.
+        for terms, local in dict.fromkeys([(full, True), (short, True), (short, False)]):
+            products, tries = self.server.search_off(terms, local)
+            searches += tries
+            for p in products:
+                text = {key: str(p.get(key) or "") for key in ("code", "product_name", "brands", "quantity")}
+                photo = p.get("image_front_url")
+                if not text["code"].isdigit() or not isinstance(photo, str) or not OFF_PHOTO.fullmatch(photo):
+                    continue
+                photos.append({
+                    "url": photo,
+                    "source": OFF_PRODUCT + text["code"],
+                    "name": text["product_name"] or text["brands"] or "No name",
+                    "about": " · ".join(filter(None, (text["brands"], text["quantity"]))),
+                    "clear": is_clear(name, text["product_name"], text["brands"], text["quantity"]),
+                })
+            if photos:
+                break
+        self.reply(200, {"photos": photos[:5], "searches": searches})
 
     def sell(self, sales):
         """Record a list of sales and take them out of stock. Either all of it happens or none."""
@@ -354,7 +533,16 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("The inventory could not be backed up, so nothing was changed.") from None
             db.execute("UPDATE items SET stock = ? WHERE id = ?", (stock[keep] + stock[remove], keep))
             db.execute("UPDATE sales SET item_id = ? WHERE item_id = ?", (keep, remove))
+            # The kept item gets the other one's image if it has none.
+            images = {row["id"]: row for row in db.execute(
+                "SELECT id, image_file, image_source FROM items WHERE id IN (?, ?)", ids)}
+            unused = images[remove]["image_file"]
+            if unused and not images[keep]["image_file"]:
+                db.execute("UPDATE items SET image_file = ?, image_source = ? WHERE id = ?",
+                           (unused, images[remove]["image_source"], keep))
+                unused = None
             db.execute("DELETE FROM items WHERE id = ?", (remove,))
+        self.drop_image(unused)
         try_name_keys(self.server.db_path)  # This may have been the last duplicate.
         self.reply(200, {"stock": stock[keep] + stock[remove]})
 
@@ -374,8 +562,13 @@ class Handler(BaseHTTPRequestHandler):
         prefix = "/api/items/"
         if not self.path.startswith(prefix):
             return self.reply(404, {"error": "Not found"})
+        item_id = unquote(self.path[len(prefix):])
         with self.connect() as db, db:
-            db.execute("DELETE FROM items WHERE id = ?", (unquote(self.path[len(prefix):]),))
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT image_file FROM items WHERE id = ?", (item_id,)).fetchone()
+            db.execute("DELETE FROM items WHERE id = ?", (item_id,))
+        if row:
+            self.drop_image(row["image_file"])
         self.reply(200, {"deleted": True})
 
     def log_message(self, *args):
@@ -390,10 +583,46 @@ class Server(ThreadingHTTPServer):
     def __init__(self, port, db_path):
         super().__init__(("127.0.0.1", port), Handler)
         self.db_path = str(db_path)
-        Path(db_path).resolve().parent.mkdir(parents=True, exist_ok=True)
+        folder = Path(db_path).resolve().parent
+        folder.mkdir(parents=True, exist_ok=True)
+        self.images = folder / "images"
+        self.searches = collections.deque(maxlen=OFF_PER_MINUTE)  # When the last searches were sent.
+        self.search_lock = threading.Lock()
         with closing(sqlite3.connect(self.db_path)) as db, db:
             db.executescript(SCHEMA)
+        add_image_columns(self.db_path)
         try_name_keys(self.db_path)
+
+
+    def wait_for_turn(self):
+        """Wait until another search stays within the limit, whichever window or button asks for it."""
+        with self.search_lock:
+            now = time.monotonic()
+            full = len(self.searches) == self.searches.maxlen
+            turn = max(now, self.searches[0] + 61) if full else now
+            self.searches.append(turn)
+        time.sleep(turn - now)
+
+    def search_off(self, terms, local):
+        """Search Open Food Facts. Returns the products and how many searches it took."""
+        query = {
+            "search_terms": terms, "search_simple": 1, "action": "process", "json": 1, "page_size": 5,
+            "fields": "code,product_name,brands,quantity,image_front_url",
+        }
+        if local:
+            query |= {"tagtype_0": "countries", "tag_contains_0": "contains", "tag_0": "philippines"}
+        for tries in (1, 2):
+            self.wait_for_turn()
+            try:
+                found = json.loads(download(OFF_SEARCH + urlencode(query), MAX_BODY))
+                return [p for p in found["products"] if isinstance(p, dict)], tries
+            except (WebError, ValueError, KeyError, TypeError) as e:
+                # It often refuses one search and answers the next.
+                if isinstance(e, WebError) and e.status != 503:
+                    raise
+                if tries == 2:
+                    raise WebError(503, "Open Food Facts is busy right now. Try again in a minute.") from None
+            time.sleep(3)
 
 
 def already_running(url):

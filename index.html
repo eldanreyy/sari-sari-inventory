@@ -61,7 +61,7 @@
 <p id="preview" role="status"></p>
 </div>
 
-<div class="tools"><input id="search" type="search" placeholder="Search item or category" aria-label="Search item or category"><select id="sort" aria-label="Sort items"><option value="added">Sort: Date added</option><option value="name">Sort: Name A to Z</option><option value="name-desc">Sort: Name Z to A</option><option value="stock">Sort: Stock, lowest first</option><option value="stock-desc">Sort: Stock, highest first</option></select><button id="export" type="button">Download backup</button><button id="import" type="button">Load backup</button><button id="openMerge" type="button">Merge duplicates</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<div class="tools"><input id="search" type="search" placeholder="Search item or category" aria-label="Search item or category"><select id="sort" aria-label="Sort items"><option value="added">Sort: Date added</option><option value="name">Sort: Name A to Z</option><option value="name-desc">Sort: Name Z to A</option><option value="stock">Sort: Stock, lowest first</option><option value="stock-desc">Sort: Stock, highest first</option></select><button id="export" type="button">Download backup</button><button id="import" type="button">Load backup</button><button id="openMerge" type="button">Merge duplicates</button><button id="openHunt" type="button">Find images for all</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <div class="head"><span>Item</span><span>Category</span><span>Stock</span><span>Original ₱</span><span>Markup</span><span>Selling price</span><span></span></div>
 <div id="list"></div>
 <div id="empty" class="empty">Loading your items…</div>
@@ -93,6 +93,13 @@
 <section class="card" aria-labelledby="versionTitle">
 <h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.0.9 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Product images:</b> each item shows its picture in the Inventory list, Add stock and Add Sale, with a bigger one in the Edit window. Items without one show a colored tile with their first letters.</li>
+<li><b>Add image:</b> click Edit next to an item to choose a picture on your computer, or to replace the one it has.</li>
+<li><b>Find image:</b> search Open Food Facts for photos of the product and click the right one. This needs the internet.</li>
+<li><b>Find images for all:</b> search for every item without an image, one at a time. Clear matches are saved, and the rest are listed so you can choose.</li>
+</ul>
 <h3>Version 1.0.8 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Store name:</b> click Edit in the Settings tab and type your own store's name to show it at the top of the app.</li>
@@ -160,7 +167,15 @@
 <dialog id="edit" aria-labelledby="editTitle">
 <form id="editForm">
 <h2 id="editTitle" class="wide">Edit item</h2>
-<label class="wide">Item name<input id="eName" required maxlength="80"></label>
+<div class="photo wide">
+<div id="ePic"></div>
+<div>
+<div id="ePhotoButtons"><button id="ePickFile" type="button">Add image</button><button id="eFind" type="button">Find image</button></div>
+<p id="ePhotoNote" role="status"></p>
+<small id="eCredit"><a id="eSource" target="_blank" rel="noopener">Image: Open Food Facts</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>)</small>
+</div>
+</div>
+<label class="wide">Item name<input id="eName" required maxlength="80" autofocus></label>
 <label>Category<input id="eCat" maxlength="40" list="cats"></label>
 <label>Stock<input id="eQty" type="number" min="0" step="any" inputmode="decimal" required></label>
 <label>Original price ₱<input id="eCost" type="number" min="0" step="any" inputmode="decimal" required></label>
@@ -169,6 +184,21 @@
 <p id="editError" class="wide" role="alert"></p>
 <div class="buttons wide"><button id="editCancel" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>
 </form>
+</dialog>
+<input id="photoFile" type="file" accept="image/*" hidden>
+<dialog id="find" aria-labelledby="findTitle">
+<h2 id="findTitle"></h2>
+<p id="findNote" role="status"></p>
+<div id="findList"></div>
+<div class="buttons"><button id="findClose" type="button">Cancel</button></div>
+</dialog>
+<dialog id="hunt" aria-labelledby="huntTitle">
+<h2 id="huntTitle">Find images for all</h2>
+<p id="huntNote" role="status"></p>
+<progress id="huntBar" value="0" aria-label="Products checked" hidden></progress>
+<h3 id="restTitle" hidden>Choose these yourself</h3>
+<div id="restList"></div>
+<div class="buttons"><button id="huntClose" type="button">Close</button><button id="huntStop" type="button" hidden>Stop</button><button id="huntStart" class="primary" type="button">Start</button></div>
 </dialog>
 <dialog id="period" aria-labelledby="periodTitle">
 <h2 id="periodTitle"></h2>

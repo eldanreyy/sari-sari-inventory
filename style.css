@@ -103,6 +103,7 @@ dialog::backdrop{background:rgb(0 0 0/.5)}
 .find{display:flex;gap:8px;margin:12px 0}
 #saleList{height:min(340px,42vh);overflow:auto;border-block:1px solid var(--line)}
 .pick{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 6px;border-bottom:1px solid var(--line)}
+.pick>div{flex:1;min-width:0}
 .pick b{display:block;overflow-wrap:anywhere}
 .pick small{color:var(--mute);font-size:13px}
 .pick.on{background:var(--sun);color:var(--sunink)}
@@ -128,7 +129,27 @@ button:disabled{opacity:.45;cursor:default}
 .head{font-size:12px;color:var(--mute);font-weight:700;padding:0 10px 6px}
 .row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
 .cell{min-width:0;overflow-wrap:anywhere}
-.cell>i{display:none;font-style:normal;font-size:12px;color:var(--mute)}
+.cell i{display:none;font-style:normal;font-size:12px;color:var(--mute)}
+.item{display:flex;gap:10px;align-items:center;min-width:0}
+.pic{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:6px;overflow:hidden;color:#fff;font-weight:700}
+.pic.big{width:140px;height:140px;border-radius:10px;font-size:48px}
+.pic img,#findList img{width:100%;height:100%;object-fit:contain;background:#fff}
+.photo{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.photo>div:last-child{flex:1 1 180px;min-width:0}
+#ePhotoButtons{display:flex;flex-wrap:wrap;gap:8px}
+#ePhotoButtons[hidden]{display:none}
+#ePhotoNote{margin:8px 0;color:var(--mute)}
+#eCredit,#eCredit a{color:var(--mute)}
+#findNote,#huntNote{margin:12px 0;color:var(--mute);overflow-wrap:anywhere}
+#findList{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+#findList button{display:flex;flex-direction:column;gap:4px;padding:8px;text-align:left;overflow-wrap:anywhere}
+#findList button:hover{border-color:var(--accent)}
+#findList img{height:120px;border-radius:4px}
+#findList small{color:var(--mute)}
+#huntBar{width:100%;accent-color:var(--accent)}
+#hunt h3{font-size:15px;margin:14px 0 4px}
+#restList{max-height:40vh;overflow:auto;margin-bottom:14px}
+#restList button{flex:none}
 .acts{display:flex;gap:4px;justify-content:flex-end}
 #pSales .del{padding:4px 8px}
 .price{font-size:18px;font-weight:700}
@@ -139,6 +160,6 @@ button:disabled{opacity:.45;cursor:default}
 @media (max-width:760px){
 .head{display:none}
 .row{grid-template-columns:1fr 1fr}
-.cell>i{display:block}
+.cell i{display:block}
 .row .wide{grid-column:1/-1}
 }

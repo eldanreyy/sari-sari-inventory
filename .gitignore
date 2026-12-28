@@ -1,6 +1,7 @@
 # Your own items
 *.db
 *.db-journal
+images/
 sari-sari-backup-*.json
 
 # Build output (share the .exe through GitHub Releases)

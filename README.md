@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.8**
+**Version 1.0.9**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -12,7 +12,7 @@ Download `SariSariInventory.exe` from the [latest release](../../releases/latest
 
 The app is not signed, so Windows may show "Windows protected your PC". If you trust the source, click **More info**, then **Run anyway**.
 
-Add your first item with **New product** in the **Inventory** tab, or click **Or try 3 sample items** to see how it works. An internet connection is only needed to load the custom fonts and to get updates.
+Add your first item with **New product** in the **Inventory** tab, or click **Or try 3 sample items** to see how it works. An internet connection is only needed to load the custom fonts, find product images and get updates.
 
 The app uses Microsoft Edge WebView2, which comes with Windows 11 and most Windows 10 computers. If it is missing, the app shows where to download it.
 
@@ -34,15 +34,22 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.8
+## What's new in 1.0.9
 
-- **Store name:** click Edit in the Settings tab and type your own store's name to show it at the top of the app.
-- **Shorter window title:** the window is now called SSI.
+- **Product images:** each item shows its picture in the Inventory list, Add stock and Add Sale, with a bigger one in the Edit window. Items without one show a colored tile with their first letters.
+- **Add image:** click Edit next to an item to choose a picture on your computer, or to replace the one it has.
+- **Find image:** search Open Food Facts for photos of the product and click the right one. This needs the internet.
+- **Find images for all:** search for every item without an image, one at a time. Clear matches are saved, and the rest are listed so you can choose.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.0.8
+
+- **Store name:** click Edit in the Settings tab and type your own store's name to show it at the top of the app.
+- **Shorter window title:** the window is now called SSI.
 
 ### 1.0.7
 
@@ -109,6 +116,9 @@ The app has four tabs:
 - **Did you mean ...?:** before saving a new product, the app looks for similar names, such as "Coke 290 ml" and "Coke 290ml". Click **Use this one** to add stock to the product you already have, or **Add as new product** if it really is different, such as another size.
 - **One entry per product:** two items can't have the same name. Capital letters and extra spaces don't count, so "Coke 290ml" and "coke  290ML" are the same. If you use a name you already have, the app opens that product instead. If you already have duplicates, merge them first; the rule starts once none are left.
 - **Edit an item:** click **Edit** next to it, change its name, category, stock, original price or markup, then click **Save**. **Cancel** keeps it as it was.
+- **Add an image:** click **Edit** next to an item, then **Add image** (or **Replace image**) to choose a picture on your computer. It is saved right away. Items without an image show a colored tile with their first letters.
+- **Find an image online:** click **Edit**, then **Find image**. The app searches [Open Food Facts](https://world.openfoodfacts.org) for the item's name and shows up to 5 photos. Click the right one to use it. This needs the internet, and sends only the item's name.
+- **Find images for all:** in the **Inventory** tab, this button searches for every item without an image, one at a time. An image is saved only when there is one clear match; the others are listed so you can choose. Click **Stop** at any time. It is slow on purpose, because Open Food Facts allows only about 10 searches a minute.
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered.
@@ -134,7 +144,7 @@ Selling prices are always rounded up to the next whole peso, so ₱17.40 becomes
 
 ## Where your data is kept
 
-Items and sales are stored in `%LOCALAPPDATA%\SariSariInventory\inventory.db`. Paste `%LOCALAPPDATA%\SariSariInventory` into the File Explorer address bar to find it. The app and `start.bat` share this file, and other devices can't connect. Moving or replacing the `.exe` does not affect your items.
+Items and sales are stored in `%LOCALAPPDATA%\SariSariInventory\inventory.db`. Paste `%LOCALAPPDATA%\SariSariInventory` into the File Explorer address bar to find it. Images are in the `images` folder beside it. The app and `start.bat` share this file, and other devices can't connect. Moving or replacing the `.exe` does not affect your items.
 
 Older versions of `start.bat` kept an `inventory.db` in the project folder. It is no longer used.
 
@@ -147,9 +157,9 @@ If you open `index.html` directly, the page can't use the database. It shows a n
 - Click **Download backup** to save all items to a file.
 - Click **Load backup** to add the items from a backup file. Items you already have, matched by name, are replaced with the details in the backup; other items are kept. If the file lists the same name twice, the two are combined and their stock is added together.
 
-Before each update, each merge and the change that makes names unique, the app also copies the whole database, including sales, to `%LOCALAPPDATA%\SariSariInventory\backups`. The newest 5 copies of each kind are kept. Copies made before a merge start with `before-merge`.
+Before each update, each merge and changes to how the database is set up, the app also copies the whole database, including sales, to `%LOCALAPPDATA%\SariSariInventory\backups`. The newest 5 copies of each kind are kept. Copies made before a merge start with `before-merge`.
 
-Backup files contain items only, not sales. To keep the sales too, copy `inventory.db` while the inventory is closed.
+Backup files contain items only, not sales or images. To keep those too, copy `inventory.db` and the `images` folder while the inventory is closed.
 
 ### Database tables
 
@@ -163,6 +173,8 @@ The database can be opened with any SQLite tool. The `items` table:
 | `cost` | Original price in pesos |
 | `markup_type`, `markup` | `pct` (percent) or `php` (pesos), and the amount |
 | `created` | When it was added, in milliseconds since 1970 |
+| `image_file` | File name of its image in the `images` folder |
+| `image_source` | Web page the image came from, if it is from Open Food Facts |
 | `name_key` | The name in lowercase without extra spaces. No two items can have the same one |
 
 The selling price and profit are calculated from these values, so they are not stored.

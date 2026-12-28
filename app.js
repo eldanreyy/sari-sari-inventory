@@ -81,13 +81,26 @@ function confirmButton(label,action){
   return b;
 }
 
+// The item's image, or a colored tile with its first letters.
+function pic(it,big){
+  const s=document.createElement('span'),words=it.name.match(/[\p{L}\p{N}]+/gu)||['?'];
+  s.className=big?'pic big':'pic';s.setAttribute('aria-hidden','true');
+  const tile=()=>{
+    const named=words.filter(w=>/^\p{L}/u.test(w)),hue=[...nameKey(it.name)].reduce((h,c)=>(h*31+c.codePointAt(0))%360,7);
+    s.textContent=(named.length?named:words).slice(0,2).map(w=>[...w][0]).join('').toUpperCase();s.style.background='hsl('+hue+' 50% 30%)';
+  };
+  if(it.img&&useDb){const i=new Image();if(!big)i.loading='lazy';i.alt='';i.onerror=tile;i.src='/images/'+it.img;s.append(i)}else tile();
+  return s;
+}
+
 // The list only shows items. Edit opens a window to change one.
 function makeRow(id){
   const r=document.createElement('div'),price=document.createElement('div'),acts=document.createElement('div'),edit=document.createElement('button'),f={};
   r.className='row';price.className='price';acts.className='acts';
   for(const [k,label] of [['name','Item'],['cat','Category'],['qty','Stock'],['cost','Original ₱'],['mk','Markup']]){
     const cell=document.createElement('div'),t=document.createElement('i');
-    f[k]=document.createElement('span');t.textContent=label;cell.className=k==='name'?'cell wide':'cell';cell.append(t,f[k]);r.append(cell);
+    f[k]=document.createElement('span');t.textContent=label;cell.className='cell';cell.append(t,f[k]);
+    if(k==='name'){const item=document.createElement('div');item.className='wide item';item.append(cell);r.append(item)}else r.append(cell);
   }
   edit.type='button';edit.textContent='Edit';edit.addEventListener('click',()=>openEdit(id));
   acts.append(edit,confirmButton('Delete',()=>{items.delete(id);write(id);render()}));
@@ -95,7 +108,7 @@ function makeRow(id){
   return {el:r,f,price,edit};
 }
 
-// Edit window. Nothing changes until Save is clicked.
+// Edit window. Nothing changes until Save is clicked, except the image, which is saved right away.
 let editing; // The id of the item being edited.
 const editPrices=()=>({cost:Math.max(0,num($('eCost').value)),mode:$('eMode').value,mk:num($('eMk').value)});
 function editPreview(){$('editPreview').textContent=$('eCost').value===''?'':priceNote(editPrices())}
@@ -103,7 +116,7 @@ function openEdit(id){
   const it=items.get(id);editing=id;
   $('eName').value=it.name;$('eCat').value=it.cat||'';$('eQty').value=num(it.qty);$('eCost').value=num(it.cost);$('eMk').value=num(it.mk);
   $('eMode').value=$('eMode').dataset.was=it.mode;
-  $('editError').textContent='';editPreview();$('edit').showModal();
+  $('editError').textContent=$('ePhotoNote').textContent='';editPreview();showPhoto();$('edit').showModal();
 }
 $('editForm').addEventListener('input',editPreview);
 // Convert the markup when its type changes, so the selling price stays the same.
@@ -151,6 +164,8 @@ function render(){
     const show={name:it.name,cat:it.cat||'–',qty:num(it.qty),cost:peso(num(it.cost)),mk:it.mode==='pct'?num(it.mk)+'%':peso(num(it.mk))};
     for(const k in show)row.f[k].textContent=show[k];
     row.edit.setAttribute('aria-label','Edit '+it.name);
+    const look=it.name+'|'+(it.img||'');
+    if(row.look!==look){row.look=look;row.pic?.remove();row.pic=pic(it);row.f.name.closest('.item').prepend(row.pic)}
     const gain=sell(it)-num(it.cost);
     row.price.textContent=whole(sell(it));
     const s=document.createElement('small');s.textContent=(gain<0?'Loss ':'Profit ')+peso(Math.abs(gain))+' each';if(gain<0)s.className='loss';row.price.append(s);
@@ -213,7 +228,7 @@ function stockRow(id,it){
     stockDone('Added '+num(n.value)+' to '+now.name+'. Now '+qty+' in stock.');
   });
   n.addEventListener('keydown',e=>{if(e.key==='Enter')b.click()});
-  r.className='pick';count.className='count';count.append(n,b);r.append(info,count);
+  r.className='pick';count.className='count';count.append(n,b);r.append(pic(it),info,count);
   return r;
 }
 function findStock(){
@@ -278,7 +293,7 @@ function askSimilar(ids){
     name.textContent=it.name;s.textContent=num(it.qty)+' in stock · '+whole(sell(it));info.append(name,s);
     b.type='button';b.textContent='Use this one';b.setAttribute('aria-label','Use '+it.name);
     b.addEventListener('click',()=>{$('similar').close();openItem(id,newOne.qty,'Nothing is saved yet. Check how many to add, then click Add.')});
-    r.className='pick';r.append(info,b);return r;
+    r.className='pick';r.append(pic(it),info,b);return r;
   }));
   $('similar').showModal();
 }
@@ -356,7 +371,7 @@ if(location.protocol!=='file:')api('/api/version').then(v=>{$('versionTitle').te
 
 // desktop.py calls this when GitHub has a newer version. An open window, such as a sale being entered, is finished first.
 function offerUpdate(version){
-  const open=[$('sale'),$('edit'),$('period'),$('merge'),$('similar')].find(d=>d.open);
+  const open=[$('sale'),$('find'),$('hunt'),$('edit'),$('period'),$('merge'),$('similar')].find(d=>d.open);
   if(open){open.addEventListener('close',()=>offerUpdate(version),{once:true});return}
   $('updateTitle').textContent='Update to v'+version+' available. Install now?';
   $('updateNote').textContent='Your items and sales are kept. If you choose Later, the app asks again the next time you open it.';
@@ -398,7 +413,7 @@ function pickRow(id,it){
   const show=()=>{const q=num(n.value);r.className=q?'pick on':'pick';less.disabled=q<=0;more.disabled=q>=left};
   const change=()=>{picked.set(id,{id:newId(),...picked.get(id),qty:num(n.value)});show();saleTotal()};
   n.disabled=left<1;n.addEventListener('input',change);n.addEventListener('focus',()=>n.select());
-  count.className='count';count.append(less,n,more);r.append(info,count);show();
+  count.className='count';count.append(less,n,more);r.append(pic(it),info,count);show();
   return r;
 }
 // Chosen items stay in the list, at the top, whatever is searched.
@@ -480,6 +495,165 @@ async function undoSale(s,button){
   render();showSales();showToday();
 }
 
+// Product images. They are shrunk here, so the server only stores them.
+const IMAGE_SIZE=400;
+// Returns the picture as a base64 JPEG, at most 400 px on its longest side.
+async function shrink(blob){
+  const pic=await createImageBitmap(blob).catch(()=>{throw new Error('That file is not a picture the app can use. Choose a JPG, PNG or WebP.')}),scale=Math.min(1,IMAGE_SIZE/Math.max(pic.width,pic.height)),c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(pic.width*scale));c.height=Math.max(1,Math.round(pic.height*scale));
+  const g=c.getContext('2d');
+  g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height); // JPEG has no transparency, which would turn black.
+  g.imageSmoothingQuality='high';g.drawImage(pic,0,0,c.width,c.height);pic.close();
+  return c.toDataURL('image/jpeg',.85).split(',')[1];
+}
+// Save a picture for an item, replacing any earlier one. source is the web page it came from, if any.
+async function saveImage(id,blob,source){
+  const data=await shrink(blob);
+  if(!await settle())throw new Error('Your last change is not saved yet. Try again in a moment.');
+  busy=true;
+  try{
+    const image=await api('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,data,source})});
+    if(items.has(id))items.set(id,{...items.get(id),...image});
+  }finally{busy=false;flush()}
+  render();
+}
+
+// Run one image job at a time, and say in this note how it went.
+let saving=false;
+async function photoJob(note,job){
+  if(saving)return false;
+  let done=false;
+  saving=true;$(note).textContent='Saving the image…';
+  try{await job();done=true;$(note).textContent='Image saved.'}
+  catch(e){$(note).textContent='Image not saved: '+(e instanceof TypeError?'the app did not answer. Try again.':e.message)}
+  saving=false;
+  if($('edit').open)showPhoto();
+  if($('hunt').open)showRest();
+  return done;
+}
+// The image part of the edit window.
+function showPhoto(){
+  const it=items.get(editing);if(!it)return;
+  $('ePic').replaceChildren(pic(it,true));
+  $('ePhotoButtons').hidden=!useDb;$('ePickFile').textContent=it.img?'Replace image':'Add image';
+  $('eCredit').hidden=!(it.img&&it.src);if(it.src)$('eSource').href=it.src;
+}
+// Choose an image file on this computer.
+let fileFor; // The item id and the note to use.
+function pickFile(id,note){fileFor={id,note};$('photoFile').click()}
+$('photoFile').addEventListener('change',()=>{
+  const file=$('photoFile').files[0];$('photoFile').value='';
+  if(file)photoJob(fileFor.note,()=>saveImage(fileFor.id,file));
+});
+$('ePickFile').addEventListener('click',()=>pickFile(editing,'ePhotoNote'));
+
+// Find image: photos from Open Food Facts. The server does the searching and keeps to its limits.
+const found=new Map(); // Photos found since the app opened, by name, so stopping and starting again doesn't repeat searches.
+async function findPhotos(name){
+  const r=await api('/api/find-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+  found.set(nameKey(name),r.photos);return r;
+}
+const photoUrl=p=>'/api/photo?url='+encodeURIComponent(p.url);
+async function savePhoto(id,p){
+  const r=await fetch(photoUrl(p));
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'the photo could not be downloaded.');
+  await saveImage(id,await r.blob(),p.source);
+}
+let finding=0; // Goes up each time the window opens or closes, so a late answer is ignored.
+async function openFind(id,name,note,known){
+  const mine=++finding;
+  $('findTitle').textContent='Find image: '+name;$('findList').replaceChildren();$('findNote').textContent='Searching Open Food Facts. This can take a minute…';
+  $('find').showModal();
+  let photos=known,error;
+  if(!photos)try{({photos}=await findPhotos(name))}catch(e){error=e instanceof TypeError?'The app did not answer. Try again.':e.message}
+  if($('hunt').open)showRest();
+  if(mine!==finding)return;
+  $('findNote').textContent=error||(photos.length?'Click the right photo to use it. Photos: Open Food Facts.':'No photos found for this name. Try a simpler name, or add an image file instead.');
+  $('findList').replaceChildren(...(photos||[]).map(p=>{
+    const b=document.createElement('button'),i=new Image(),n=document.createElement('b'),s=document.createElement('small');
+    b.type='button';i.alt='';i.src=photoUrl(p);n.textContent=p.name;s.textContent=p.about;b.append(i,n,s);
+    b.addEventListener('click',async()=>{if(await photoJob('findNote',()=>savePhoto(id,p))){$(note).textContent='Image saved.';$('find').close()}});
+    return b;
+  }));
+}
+$('eFind').addEventListener('click',()=>{
+  const name=$('eName').value.trim();
+  if(name)openFind(editing,name,'ePhotoNote');else $('ePhotoNote').textContent='Type a name for the item first.';
+});
+$('findClose').addEventListener('click',()=>$('find').close());
+$('find').addEventListener('close',()=>{finding++});
+
+// Find images for all: one product at a time. Only a single clear match is saved without asking.
+const SEARCH_GAP=7000; // Milliseconds for each search, to stay under 10 a minute.
+const BUSY_GAP=30000;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const noImage=()=>[...items].filter(([,it])=>!it.img).sort((a,b)=>byName(a[1],b[1]));
+let hunting=0,running=false,saved=0,rest=[]; // hunting goes up at each start and stop, so a stopped search does nothing more.
+function showRest(){
+  rest=rest.filter(id=>items.has(id)&&!items.get(id).img);
+  $('restTitle').hidden=!rest.length;
+  $('restList').replaceChildren(...rest.map(id=>{
+    const it=items.get(id),photos=found.get(nameKey(it.name))||[],r=document.createElement('div'),info=document.createElement('div'),name=document.createElement('b'),s=document.createElement('small'),b=document.createElement('button');
+    const unchecked=!found.has(nameKey(it.name));
+    name.textContent=it.name;s.textContent=unchecked?'Not checked, because Open Food Facts was busy':photos.length?photos.length+(photos.length===1?' possible photo':' possible photos'):'No photos found';info.append(name,s);
+    b.type='button';b.textContent=unchecked?'Try again':photos.length?'Choose':'Add image';b.setAttribute('aria-label',b.textContent+' for '+it.name);
+    b.addEventListener('click',()=>unchecked?openFind(id,it.name,'huntNote'):photos.length?openFind(id,it.name,'huntNote',photos):pickFile(id,'huntNote'));
+    r.className='pick';r.append(pic(it),info,b);return r;
+  }));
+}
+function endHunt(text){
+  hunting++;running=false;
+  $('huntNote').textContent=text+' '+saved+(saved===1?' image':' images')+' saved.';
+  $('huntStop').hidden=$('huntBar').hidden=true;$('huntStart').hidden=!noImage().length;$('huntStart').textContent='Start again';
+  showRest();
+}
+async function hunt(){
+  const mine=++hunting,list=noImage(),stopped=()=>mine!==hunting;
+  running=true;saved=0;rest=[];showRest();
+  $('huntStart').hidden=true;$('huntStop').hidden=$('huntBar').hidden=false;$('huntBar').max=list.length;$('huntStop').focus();
+  let refused=0; // How many products in a row could not be checked. Some names are always refused, so one is skipped.
+  for(const [n,[id,it]] of list.entries()){
+    const step=(n+1)+' of '+list.length+': '+it.name;
+    $('huntBar').value=n;$('huntNote').textContent=step;
+    const began=Date.now();
+    let photos=found.get(nameKey(it.name)),searches=0;
+    for(let tries=1;!photos;tries++){
+      try{({photos,searches}=await findPhotos(it.name))}
+      catch(e){
+        if(stopped())return;
+        if(e.status!==503){endHunt(e.status?e.message:'The app did not answer.');return}
+        if(tries===2){refused++;break}
+        $('huntNote').textContent=step+'. Open Food Facts is busy, so the app will try again in half a minute.';
+        await wait(BUSY_GAP);
+      }
+      if(stopped())return;
+    }
+    if(photos)refused=0;
+    const clear=(photos||[]).filter(p=>p.clear);
+    let done=false;
+    if(clear.length===1)try{await savePhoto(id,clear[0]);done=true;saved++}catch(e){}
+    if(stopped()){if(done&&$('hunt').open&&!running)endHunt('Stopped.');return}
+    if(!done)rest.push(id);
+    showRest();$('huntBar').value=n+1;
+    if(refused===3){endHunt('Open Food Facts is busy right now. Try again later.');return}
+    if(n<list.length-1)await wait(Math.max(0,searches*SEARCH_GAP-(Date.now()-began)));
+    if(stopped())return;
+  }
+  endHunt('Finished.');
+}
+$('openHunt').addEventListener('click',()=>{
+  if(!ready)return;
+  const count=noImage().length,minutes=Math.ceil(count*2*SEARCH_GAP/60000);
+  rest=[];showRest();
+  $('huntNote').textContent=count?count+(count===1?' product has':' products have')+' no image. The app searches Open Food Facts for their names, one at a time, which can take about '+minutes+(minutes===1?' minute':' minutes')+'. It saves an image only when there is one clear match, and lists the others for you. You can stop at any time.':'Every product has an image.';
+  $('huntStart').textContent='Start';$('huntStart').hidden=!count;$('huntStop').hidden=$('huntBar').hidden=true;
+  $('hunt').showModal();
+});
+$('huntStart').addEventListener('click',hunt);
+$('huntStop').addEventListener('click',()=>endHunt('Stopped.'));
+$('huntClose').addEventListener('click',()=>$('hunt').close());
+$('hunt').addEventListener('close',()=>{if(running)endHunt('Stopped.')});
+
 // Merge duplicates: add one item's stock and sales to another, then delete it.
 const describe=it=>it.name+' · '+num(it.qty)+' in stock · '+whole(sell(it))+(it.cat?' · '+it.cat:'');
 let keep='',merging=false; // The id of the item to keep, empty until one is chosen.
@@ -527,7 +701,8 @@ $('mergeForm').addEventListener('submit',async e=>{
     busy=true;
     try{
       const qty=await saveMerge(remove);
-      items.set(keep,{...items.get(keep),qty});items.delete(remove);
+      const kept=items.get(keep),{img,src}=kept.img?kept:items.get(remove);
+      items.set(keep,{...kept,qty,img,src});items.delete(remove);
       done=true;
     }catch(e){$('mergeError').textContent=e.status?'Not merged: '+e.message:useDb?'The database did not answer. Close and reopen the app to see if the merge was saved.':'Not merged: this browser could not save it.'}
     busy=false;
@@ -687,7 +862,7 @@ $('file').addEventListener('change',async()=>{
   const same=list.filter(([id])=>items.has(id)).length;
   const combined=read.length-list.length;
   if(!confirm('Load '+list.length+' item(s)?'+(combined?' '+combined+' more with a repeated name will be combined, adding their stock together.':'')+(same?' This replaces the current details of '+same+' item(s) you already have.':'')))return;
-  for(const [id,it] of list)items.set(id,it);
+  for(const [id,it] of list)items.set(id,{...items.get(id),...it}); // Backups have no images, so keep the ones here.
   write(...list.map(([id])=>id));render();
 });
 
@@ -705,7 +880,7 @@ async function load(){
     $('empty').textContent=$('lowNote').textContent='Items not loaded.';showTotals('t');
     return;
   }
-  $('nodb').hidden=useDb;
+  $('nodb').hidden=useDb;$('openHunt').hidden=!useDb;
   ready=true;
   render();
   showSales();showToday();
