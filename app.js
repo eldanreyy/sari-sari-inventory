@@ -262,12 +262,99 @@ $('stockSearch').addEventListener('keydown',e=>{if(e.key==='Enter')($('stockList
 $('newProduct').addEventListener('click',()=>{
   $('newItem').hidden=false;$('newProduct').hidden=true;
   $('name').value=$('stockSearch').value.trim();preview();
-  $($('name').value?'qty':'name').focus();
+  startNew();$('name').focus();suggest(true);
+});
+
+// New product: suggestions while the name is typed. They all come from this computer, except the small photos.
+const SUGGEST_WAIT=200;
+let asking=0,typing; // asking goes up with each change of the name, so a late answer is ignored.
+let photo; // The Open Food Facts product chosen for the new item. Its photo is saved when the item is.
+let ownCat='',catChosen=false; // The category to go back to without a suggestion, and whether the owner has changed it.
+function closeSuggest(){
+  $('suggest').querySelectorAll('img').forEach(i=>i.src=''); // Stops photos still loading, so they don't hold up the next search.
+  $('suggest').hidden=true;$('suggest').replaceChildren();
+}
+// Forget the suggestions of the last product. Its category stays, but a suggestion may replace it.
+function startNew(){
+  asking++;clearTimeout(typing);closeSuggest();choosePhoto();
+  if(!catChosen)$('cat').value=ownCat;
+  ownCat=$('cat').value;catChosen=false;$('catHint').textContent=$('priceHint').textContent='';
+}
+function choosePhoto(p){
+  photo=p;$('newPhoto').hidden=!p;$('newPhoto').replaceChildren();
+  if(!p)return;
+  const s=document.createElement('small'),a=document.createElement('a'),l=document.createElement('a'),b=document.createElement('button');
+  a.textContent='Image: Open Food Facts';a.href=p.source;l.textContent='CC BY-SA';l.href='https://creativecommons.org/licenses/by-sa/3.0/';
+  for(const link of [a,l]){link.target='_blank';link.rel='noopener'}
+  s.append(a,' (',l,')');b.type='button';b.textContent='Remove image';b.addEventListener('click',()=>{choosePhoto();$('name').focus()});
+  $('newPhoto').append(offPic(p,p.url),s,b);
+}
+// A photo from Open Food Facts, or the letter tile if it can't be loaded.
+function offPic(p,url){
+  const s=document.createElement('span'),i=new Image();
+  s.className='pic';i.alt='';i.onerror=()=>{if(i.isConnected&&i.getAttribute('src'))s.replaceWith(pic({name:p.name}))};i.src=photoUrl(url);s.append(i);return s;
+}
+function suggestRow(image,title,about,choose){
+  const b=document.createElement('button'),info=document.createElement('span'),n=document.createElement('b'),s=document.createElement('small');
+  b.type='button';n.textContent=title;s.textContent=about;info.append(n,s);b.append(image,info);
+  b.addEventListener('click',choose);return b;
+}
+function showSuggest(own,off){
+  closeSuggest();
+  const group=(title,list)=>{if(list.length){const h=document.createElement('h3');h.textContent=title;$('suggest').append(h,...list)}};
+  group('Already in your store',own.map(id=>{
+    const it=items.get(id);
+    return suggestRow(pic(it),it.name,num(it.qty)+' in stock · '+whole(sell(it)),()=>{
+      const qty=num($('qty').value);$('qty').value='';startNew();
+      openItem(id,qty,'You already have this product. Type how many came in, then click Add.');
+    });
+  }));
+  group('From Open Food Facts',off.map(p=>suggestRow(offPic(p,p.small),p.name,p.about,()=>{
+    $('name').value=p.fill;closeSuggest();choosePhoto(p);suggest(false);
+    $('qty').focus();
+  })));
+  $('suggest').hidden=!$('suggest').children.length;
+}
+// The price is only a hint. The owner always types it.
+function showHints(cat,priced){
+  if(!catChosen){$('cat').value=cat||ownCat;$('catHint').textContent=cat?'Suggested category: '+cat+'. You can change it.':''}
+  const prices=priced.map(id=>sell(items.get(id))).filter(p=>p>0),low=Math.min(...prices),high=Math.max(...prices);
+  $('priceHint').textContent=prices.length?'Similar items in your store: '+whole(low)+(high>low?'–'+whole(high):''):'';
+}
+// Look for suggestions now. list tells whether to also show the dropdown, or only the category and price.
+async function suggest(list){
+  const mine=++asking,name=$('name').value.trim();
+  clearTimeout(typing);
+  let found={items:[],off:[],cat:'',priced:[]};
+  // If this fails, the form works as it does without suggestions.
+  if(useDb&&name.length>1)try{found=await api('/api/suggest?name='+encodeURIComponent(name))}catch(e){}
+  if(mine!==asking||$('newItem').hidden)return;
+  const here=ids=>ids.filter(id=>items.has(id));
+  showHints(found.cat,here(found.priced));
+  if(list&&$('nameBox').contains(document.activeElement))showSuggest(here(found.items),found.off);
+}
+$('name').addEventListener('input',()=>{
+  // The photo belongs to the chosen product, so it goes when nothing is left of its name.
+  const words=nameKey($('name').value).split(' ');
+  if(photo&&!nameKey(photo.fill).split(' ').some(w=>words.includes(w)))choosePhoto();
+  asking++;clearTimeout(typing);
+  if($('name').value.trim().length>1)typing=setTimeout(()=>suggest(true),SUGGEST_WAIT);else{closeSuggest();suggest(false)}
+});
+$('cat').addEventListener('input',()=>{catChosen=true;$('catHint').textContent=''});
+$('suggest').addEventListener('mousedown',e=>e.preventDefault()); // Clicking a heading must not close the list.
+$('nameBox').addEventListener('focusout',e=>{if(!$('nameBox').contains(e.relatedTarget))closeSuggest()});
+$('nameBox').addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('suggest').hidden){e.preventDefault();$('name').focus();closeSuggest();return}
+  if(e.key!=='ArrowDown'&&e.key!=='ArrowUp'||$('suggest').hidden)return;
+  e.preventDefault();
+  const list=[$('name'),...$('suggest').querySelectorAll('button')],at=list.indexOf(document.activeElement);
+  list[Math.min(list.length-1,Math.max(0,at+(e.key==='ArrowDown'?1:-1)))].focus();
 });
 
 function addItem(name,cat,qty,cost,mode,mk){
   const id=newId();
   items.set(id,{name,cat,qty,cost,mode,mk,created:Date.now()});write(id);render();
+  return id;
 }
 const priceNote=it=>'Selling price: '+whole(sell(it))+' (profit '+peso(sell(it)-it.cost)+' each)';
 function preview(){
@@ -278,9 +365,13 @@ function preview(){
 $('add').addEventListener('input',preview);
 // Save the new product, and keep the category and markup for the next one.
 function saveNew(it){
-  addItem(it.name,it.cat,it.qty,it.cost,it.mode,it.mk);
+  const id=addItem(it.name,it.cat,it.qty,it.cost,it.mode,it.mk);
   $('add').reset();$('mode').value=it.mode;$('mk').value=it.mk;$('cat').value=it.cat;
-  preview();stockDone('Added '+it.name+' to your products.');
+  catChosen=true;startNew();preview();stockDone('Added '+it.name+' to your products.');
+  // The item is already saved, so a photo that can't be saved only leaves it without an image.
+  if(it.photo)savePhoto(id,it.photo,it.name).catch(e=>{
+    $('stockNote').textContent='Added '+it.name+', but its image was not saved: '+(e instanceof TypeError?'the app did not answer.':e.message)+' To try again, click Edit next to it, then Find image.';
+  });
 }
 // Ids of saved items with a name like this one. Without the database, only exact matches are found.
 async function similar(name){
@@ -310,7 +401,7 @@ $('add').addEventListener('submit',async e=>{
   if(checking)return;
   const qty=Math.max(0,num($('qty').value)),other=sameName(name);
   if(other){openItem(other[0],qty,'Not added as new: '+other[1].name+' is already in the inventory. Here it is, so you can add stock to it.');return}
-  newOne={name,cat:$('cat').value.trim(),qty,cost:num($('cost').value),mode:$('mode').value,mk:num($('mk').value)};
+  newOne={name,cat:$('cat').value.trim(),qty,cost:num($('cost').value),mode:$('mode').value,mk:num($('mk').value),photo};
   checking=true;
   const ids=await similar(name);
   checking=false;

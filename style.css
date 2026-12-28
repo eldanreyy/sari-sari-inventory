@@ -48,6 +48,19 @@ label{display:block;font-size:12px;color:var(--mute);min-width:0}
 #stockNote:empty{display:none}
 #newProduct{margin-top:10px}
 #stockList .count button{width:58px}
+#nameBox{position:relative;min-width:0}
+#suggest{position:absolute;z-index:5;top:calc(100% + 4px);left:0;width:min(420px,calc(100vw - 62px));max-height:min(420px,60vh);overflow:auto;background:var(--card);border:1px solid var(--accent);border-radius:8px;box-shadow:0 8px 24px rgb(0 0 0/.25)}
+#suggest h3{font-size:12px;color:var(--mute);margin:0;padding:10px 10px 4px}
+#suggest button{display:flex;gap:10px;align-items:center;width:100%;border:0;border-radius:0;padding:8px 10px;text-align:left}
+#suggest button:hover,#suggest button:focus-visible{background:var(--sun);color:var(--sunink);outline-offset:-2px}
+#suggest b,#suggest small{display:block;overflow-wrap:anywhere}
+#suggest small{color:var(--mute);font-size:13px}
+#suggest button:hover small,#suggest button:focus-visible small{color:inherit}
+#newPhoto{display:flex;gap:10px;align-items:center;margin:10px 0 0}
+#newPhoto[hidden]{display:none}
+#newPhoto small,#newPhoto a{color:var(--mute)}
+#catHint,#priceHint{margin:6px 0 0;color:var(--mute)}
+#catHint:empty,#priceHint:empty{display:none}
 #preview{margin:6px 0 20px;color:var(--mute)}
 @media (max-width:760px){form{grid-template-columns:1fr 1fr}form .wide{grid-column:1/-1}}
 

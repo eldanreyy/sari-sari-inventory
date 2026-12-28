@@ -50,7 +50,10 @@
 </section>
 <div id="newItem" hidden>
 <form id="add">
-<label class="wide">Item name<input id="name" required maxlength="80" placeholder="e.g. Coke 290ml"></label>
+<div id="nameBox" class="wide">
+<label>Item name<input id="name" required maxlength="80" autocomplete="off" placeholder="e.g. Coke 290ml"></label>
+<div id="suggest" role="group" aria-label="Suggestions" hidden></div>
+</div>
 <label>Category<input id="cat" maxlength="40" list="cats" placeholder="e.g. Drinks"></label>
 <label>Stock<input id="qty" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
 <label>Original price ₱<input id="cost" type="number" min="0" step="0.01" inputmode="decimal" required></label>
@@ -58,6 +61,9 @@
 <button class="primary wide" type="submit">Add item</button>
 </form>
 <datalist id="cats"></datalist>
+<div id="newPhoto" hidden></div>
+<p id="catHint" role="status"></p>
+<p id="priceHint" role="status"></p>
 <p id="preview" role="status"></p>
 </div>
 
@@ -101,6 +107,12 @@
 <section class="card" aria-labelledby="versionTitle">
 <h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.0.11 <small>December 29, 2026</small></h3>
+<ul>
+<li><b>Suggestions for new products:</b> as you type a name, the app shows products you already have and matching ones from Open Food Facts. Click one to add stock to it, or to fill in the name, size and photo.</li>
+<li><b>Suggested category:</b> the app picks the category of your similar products. You can change it.</li>
+<li><b>Price hint:</b> see what similar items of the same size sell for in your store. The app never fills in the price for you.</li>
+</ul>
 <h3>Version 1.0.10 <small>December 29, 2026</small></h3>
 <ul>
 <li><b>Faster image search:</b> Find image now shows matching products almost instantly, from a list of products sold in the Philippines kept on your computer. The closest name and size come first. Loading the photos still needs the internet.</li>

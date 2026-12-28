@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.10**
+**Version 1.0.11**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -34,16 +34,22 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.10
+## What's new in 1.0.11
 
-- **Faster image search:** Find image now shows matching products almost instantly, from a list of products sold in the Philippines kept on your computer. The closest name and size come first. Loading the photos still needs the internet.
-- **Find images for all:** it is much quicker, and you can close its window and keep using the app while it runs. The button shows how far it is.
-- **Product photo list:** the app downloads the list by itself and keeps it up to date. The Settings tab shows when it was last updated.
+- **Suggestions for new products:** as you type a name, the app shows products you already have and matching ones from Open Food Facts. Click one to add stock to it, or to fill in the name, size and photo.
+- **Suggested category:** the app picks the category of your similar products. You can change it.
+- **Price hint:** see what similar items of the same size sell for in your store. The app never fills in the price for you.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.0.10
+
+- **Faster image search:** Find image now shows matching products almost instantly, from a list of products sold in the Philippines kept on your computer. The closest name and size come first. Loading the photos still needs the internet.
+- **Find images for all:** it is much quicker, and you can close its window and keep using the app while it runs. The button shows how far it is.
+- **Product photo list:** the app downloads the list by itself and keeps it up to date. The Settings tab shows when it was last updated.
 
 ### 1.0.9
 
@@ -115,6 +121,7 @@ The app has four tabs:
 
 - **Add stock:** in the **Inventory** tab, type part of a product's name under **Add stock**. Type how many came in next to the right product and click **Add**. They are added to the stock it already has.
 - **Add a new product:** search for it under **Add stock** first. If nothing matches, click **New product** and enter its category, stock, original price and markup. The selling price appears as you type.
+- **Suggestions for a new product:** as you type its name, a list opens. Under **Already in your store**, click a product to add stock to it instead. Under **From Open Food Facts**, click a product to fill in its name and size and use its photo, which is saved when you click **Add item**. The app also suggests a category and shows the prices of similar items of the same size, such as "Similar items in your store: ₱15–₱20". You can change the category, and the price is always yours to type. All of this is searched on your own computer; only the photos need the internet.
 - **Make a sale:** on **Home**, click **Add Sale**. Search for what the customer bought, set how many of each item with **+** or by typing, then click **Save sale**. Each item shows its price and stock, and the total adds up at the bottom. The stock goes down by the amounts sold. You can't sell more than you have in stock.
 - **See your sales:** in the **Sales** tab, choose **Daily**, **Weekly** or **Monthly**. Each card shows the sales, profit and pieces sold for one day, week (Monday to Sunday) or month. Use **‹** and **›** to see older or newer ones.
 - **See the details:** click a card for each item sold. **Show each day** lists the days of a week or month.

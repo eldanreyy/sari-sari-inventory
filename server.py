@@ -8,6 +8,7 @@ import argparse
 import base64
 import collections
 import difflib
+import functools
 import http.client
 import json
 import math
@@ -30,11 +31,12 @@ from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 from off_download import Updater
 
 # The only place the version is set. The GitHub release tag is the same with a "v" in front.
-APP_VERSION = "1.0.10"
+APP_VERSION = "1.0.11"
 HERE = Path(__file__).resolve().parent
 # A fixed folder, so the window app and the browser version share one inventory.
 DATA = Path(os.environ["LOCALAPPDATA"]) / "SariSariInventory" if "LOCALAPPDATA" in os.environ else HERE
 SIMILAR = 0.75  # How alike two names must be, from 0 to 1, to ask "Did you mean ...?"
+MAX_NAME = 80  # As long as the name box in the page allows.
 MAX_BODY = 10 * 1024 * 1024
 KEEP_BACKUPS = 5
 MAX_IMAGE = 1024 * 1024  # The page shrinks images to 400 px first, so they are far smaller than this.
@@ -47,6 +49,7 @@ OFF_PHOTO = re.compile(r"https://images\.openfoodfacts\.(org|net)/images/product
 OFF_AGENT = {"User-Agent": "SariSariInventory/1.0"}
 OFF_PER_MINUTE = 9
 SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*(ml|l|liters?|litres?|kg|g|grams?|oz|pcs?)\b")
+COMMON_WORDS = {"and", "the", "with", "for", "of", "in"}  # Sharing one doesn't make two products similar.
 # Only these files are served, so the database itself can't be downloaded.
 PAGES = {
     "/": ("index.html", "text/html"),
@@ -180,6 +183,10 @@ def words_and_sizes(text):
     return set(re.findall(r"[a-z0-9]+", SIZE.sub(" ", text).replace("'", ""))), sizes
 
 
+def singular(word):
+    return word[:-1] if len(word) > 3 and word[-1] == "s" else word
+
+
 def is_clear(name, product, brands, quantity):
     """Whether this can only be the same product: the same words apart from the brand, and the same size."""
     words, sizes = words_and_sizes(name)
@@ -196,16 +203,25 @@ def search_names(name):
     return full, short or full
 
 
-def search_copy(path, name):
-    """Search the local copy of Open Food Facts. Returns up to 5 products with a photo, best first.
+def search_copy(path, name, limit=5, typing=False):
+    """Search the local copy of Open Food Facts. Returns up to this many products with a photo, best first.
 
-    Returns None if there is no copy, or it can't be read. tools/build_off_index.py makes it.
+    typing means the last word may be unfinished. Returns None if there is no copy, or it can't be read.
+    tools/build_off_index.py makes it.
     """
+    last = set()
+    if typing:
+        # A single letter or an unfinished size, such as "29" or "290m", would only hide good matches.
+        end = re.search(r"\s+(\d+(\.\d*)?\s*[a-z]{0,2}|\w)$", name.strip().lower())
+        if end and not SIZE.search(end[0]):
+            name = name.strip()[:end.start()]
+        last = words_and_sizes(name.split()[-1])[0]
     words, sizes = words_and_sizes(name)
     # Without a last "s", "Lays" finds "Lay's" and "sardines" finds "sardine".
-    stems = {word: word[:-1] if len(word) > 3 and word[-1] == "s" else word for word in words}
+    stems = {word: singular(word) for word in words}
     # Short words must match whole, or "me" would find "meat".
-    terms = " OR ".join(f'"{stem}"' + ("*" if len(stem) > 2 else "") for stem in stems.values())
+    starts = {stem for word, stem in stems.items() if len(stem) > 2 or word in last}
+    terms = " OR ".join(f'"{stem}"' + ("*" if stem in starts else "") for stem in stems.values())
     try:
         with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
             db.row_factory = sqlite3.Row
@@ -220,7 +236,7 @@ def search_copy(path, name):
         about = title | words_and_sizes(row["brands"])[0]
         has = title_sizes | words_and_sizes(row["quantity"])[1]
         matched = sum(
-            word in about or len(stem) > 2 and any(other.startswith(stem) for other in about)
+            word in about or stem in starts and any(other.startswith(stem) for other in about)
             for word, stem in stems.items())
         # Tropicana is also by Pepsi, so the brand alone counts for less than the name.
         in_title = not title.isdisjoint({*stems, *stems.values()})
@@ -231,7 +247,29 @@ def search_copy(path, name):
         clear = is_clear(name, row["product_name"], row["brands"], row["quantity"])
         scores.append(((clear, matched, in_title, fits, -len(title - words)), row))
     scores.sort(key=lambda score: score[0], reverse=True)
-    return [row for _, row in scores[:5]]
+    return [row for _, row in scores[:limit]]
+
+
+def fill_name(product, brands, quantity):
+    """The name to fill in for an Open Food Facts product: the brand, name and size, such as Century Tuna 180g."""
+    words, sizes = words_and_sizes(product)
+    brand = brands.split(",")[0].strip()
+    brand_words = words_and_sizes(brand)[0]
+    if words.isdisjoint(brand_words) and any(len(word) > 1 for word in brand_words):
+        product = f"{brand} {product}"
+    size = ""
+    # A pack such as 12 x 15 ml, or a number like 1,5 L, has no size that is sure to be right.
+    if not sizes and not re.search(r"\d,\d|x\s*\d|\dx\b", quantity.lower()):
+        found = SIZE.findall(quantity.lower())
+        # The metric size, if there is also one in ounces or pieces.
+        found.sort(key=lambda part: part[1][0] in "op")
+        if found:
+            amount, unit = found[0]
+            size = " " + amount + ("L" if unit[0] == "l" else "pcs" if unit[0] == "p" else "g" if unit[0] == "g" else unit)
+    product, room = " ".join(product.split()), MAX_NAME - len(size)
+    if len(product) > room:
+        product = product[:room + 1].rpartition(" ")[0] or product[:room]
+    return product + size
 
 
 def name_key(name):
@@ -250,6 +288,54 @@ def likeness(a, b):
         difflib.SequenceMatcher(None, " ".join(x), " ".join(y)).ratio()
         for x, y in ((a, b), (sorted(a), sorted(b)))
     )
+
+
+@functools.lru_cache(maxsize=50000)
+def word_match(typed, word):
+    """How well a typed word fits a word of a product name, from 0 to 3. It may be unfinished or misspelled."""
+    if typed == word:
+        return 3
+    if word.startswith(typed):
+        return 2
+    if len(typed) >= 3 and typed in word:
+        return 1
+    # A wrong digit means another product or size, not a typing mistake.
+    if len(typed) < 4 or re.search(r"\d", typed + word):
+        return 0
+    return int(any(
+        difflib.SequenceMatcher(None, typed, other).ratio() >= SIMILAR for other in {word, word[:len(typed)]}))
+
+
+def suggest_items(name, items):
+    """Suggestions from the store's own items, for the name of a new one being typed.
+
+    Returns the ids of up to 5 items that may be the same product, best first, the most likely category,
+    and the ids of items of the same size with a similar name, to compare prices with.
+    """
+    key, (words, sizes) = name_key(name), words_and_sizes(name)
+    joined, plain = "".join(key.split()), {singular(word) for word in words} - COMMON_WORDS
+    same, categories, priced = [], collections.defaultdict(collections.Counter), []
+    for item in items:
+        item_key, (item_words, item_sizes) = name_key(item["name"]), words_and_sizes(item["name"])
+        if not sizes or not item_sizes or sizes & item_sizes:
+            parts = item_words | set(re.findall(r"[^\W_]+", item_key))
+            fits = [max((word_match(word, part) for part in parts), default=0) for word in words]
+            score = 0
+            if all(fits) and (words or sizes):
+                score = 1 + sum(fits) / max(len(fits), 1)
+            elif item_words and item_words <= words or len(joined) > 3 and joined in item_key.replace(" ", ""):
+                score = 1
+            if score:
+                same.append((item_key != key, -score, len(item_words), item_key, item["id"]))
+        item_plain = {singular(word) for word in item_words} - COMMON_WORDS
+        shared = len(plain & item_plain)
+        if shared and item["category"]:
+            categories[shared][item["category"]] += 1
+        if shared and sizes == item_sizes and shared * 2 >= min(len(plain), len(item_plain)):
+            priced.append(item["id"])
+    # Only the items that share the most words count.
+    category = categories[max(categories)].most_common(1)[0][0] if categories else ""
+    return [entry[-1] for entry in sorted(same)[:5]], category, priced
 
 
 def add_name_keys(db_path):
@@ -406,6 +492,8 @@ class Handler(BaseHTTPRequestHandler):
                 scores = [(likeness(name, row["name"]), row["id"]) for row in db.execute("SELECT id, name FROM items")]
             scores.sort(key=lambda score: -score[0])
             return self.reply(200, [item_id for score, item_id in scores if score >= SIMILAR][:5])
+        if path == "/api/suggest":
+            return self.suggest(parse_qs(url.query).get("name", [""])[0])
         if path == "/api/sales":
             query = parse_qs(url.query)
             try:
@@ -533,6 +621,19 @@ class Handler(BaseHTTPRequestHandler):
             })
         return photos
 
+    def suggest(self, name):
+        """Suggestions while the name of a new product is typed. Never searches online."""
+        if not name.strip() or len(name) > 200:
+            raise ValueError("Type a product name to search for.")
+        with self.connect() as db:
+            items, category, priced = suggest_items(name, db.execute("SELECT id, name, category FROM items"))
+        off = {}  # By the name to fill in, because Open Food Facts often lists a product more than once.
+        for row in search_copy(self.server.off_products, name, 25, typing=True) or ():
+            fill = fill_name(row["product_name"], row["brands"], row["quantity"])
+            for photo in self.photos(name, [row]) if row["product_name"].strip() else ():
+                off.setdefault(name_key(fill), {**photo, "fill": fill})
+        self.reply(200, {"items": items, "off": list(off.values())[:5], "cat": category, "priced": priced})
+
     def find_image(self, query):
         """Find up to 5 photos for {name}, in the local copy of Open Food Facts or, without one, online.
 
@@ -657,6 +758,11 @@ class Server(ThreadingHTTPServer):
         add_image_columns(self.db_path)
         try_name_keys(self.db_path)
 
+
+    def handle_error(self, request, client_address):
+        # The page stops loading small photos when the suggestions change. That is not an error.
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
 
     def wait_for_turn(self):
         """Wait until another search stays within the limit, whichever window or button asks for it."""
