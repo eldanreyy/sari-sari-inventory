@@ -67,8 +67,7 @@ async function dropClash(e){
 }
 addEventListener('beforeunload',e=>{if(busy||pending.size)e.preventDefault()});
 
-function field(label,cls,el){const l=document.createElement('label');l.className=cls;const t=document.createElement('i');t.textContent=label;l.append(t,el);return l}
-function input(type,aria){const e=document.createElement('input');e.type=type;e.setAttribute('aria-label',aria);if(type==='number'){e.step=aria==='Stock'?'1':'0.01';e.inputMode='decimal';if(aria!=='Markup amount')e.min='0'}return e}
+function input(type,aria){const e=document.createElement('input');e.type=type;e.setAttribute('aria-label',aria);return e}
 
 // The first click asks to confirm. A second click within 3 seconds runs the action.
 function confirmButton(label,action){
@@ -82,36 +81,45 @@ function confirmButton(label,action){
   return b;
 }
 
+// The list only shows items. Edit opens a window to change one.
 function makeRow(id){
-  const r=document.createElement('div');r.className='row';
-  const f={name:input('text','Item name'),cat:input('text','Category'),qty:input('number','Stock'),cost:input('number','Original price'),mk:input('number','Markup amount'),mode:document.createElement('select')};
-  f.cat.setAttribute('list','cats');
-  f.mode.setAttribute('aria-label','Markup type');f.mode.add(new Option('%','pct'));f.mode.add(new Option('₱','php'));
-  const mk=document.createElement('span');mk.className='mk';mk.append(f.mode,f.mk);
-  const price=document.createElement('div');price.className='price';
-  const del=confirmButton('Delete',()=>{items.delete(id);write(id);render()});
-  r.append(field('Item','wide',f.name),field('Category','',f.cat),field('Stock','',f.qty),field('Original ₱','',f.cost),field('Markup','',mk),price,del);
-  for(const k of ['name','cat','qty','cost','mk']){
-    f[k].addEventListener('change',()=>{
-      const it={...items.get(id)};
-      if(k==='name'){if(!f[k].value.trim()){f[k].value=it.name;return}
-        const other=sameName(f[k].value,id);
-        if(other){f[k].value=it.name;openItem(other[0],'','Name not changed: '+other[1].name+' is already in the inventory. Here it is.');return}
-        it.name=f[k].value.trim();
-      }
-      else if(k==='cat')it.cat=f[k].value.trim();
-      else it[k]=k==='mk'?num(f[k].value):Math.max(0,num(f[k].value));
-      items.set(id,it);write(id);render();
-    });
+  const r=document.createElement('div'),price=document.createElement('div'),acts=document.createElement('div'),edit=document.createElement('button'),f={};
+  r.className='row';price.className='price';acts.className='acts';
+  for(const [k,label] of [['name','Item'],['cat','Category'],['qty','Stock'],['cost','Original ₱'],['mk','Markup']]){
+    const cell=document.createElement('div'),t=document.createElement('i');
+    f[k]=document.createElement('span');t.textContent=label;cell.className=k==='name'?'cell wide':'cell';cell.append(t,f[k]);r.append(cell);
   }
-  f.mode.addEventListener('change',()=>{
-    const it={...items.get(id)},p=profit(it);
-    it.mode=f.mode.value;
-    it.mk=it.mode==='php'?round(p):(num(it.cost)?Math.floor(p/it.cost*10000+1e-6)/100:0); // Rounded down, so the price doesn't go up a peso.
-    items.set(id,it);write(id);render();
-  });
-  return {el:r,f,price};
+  edit.type='button';edit.textContent='Edit';edit.addEventListener('click',()=>openEdit(id));
+  acts.append(edit,confirmButton('Delete',()=>{items.delete(id);write(id);render()}));
+  r.append(price,acts);
+  return {el:r,f,price,edit};
 }
+
+// Edit window. Nothing changes until Save is clicked.
+let editing; // The id of the item being edited.
+const editPrices=()=>({cost:Math.max(0,num($('eCost').value)),mode:$('eMode').value,mk:num($('eMk').value)});
+function editPreview(){$('editPreview').textContent=$('eCost').value===''?'':priceNote(editPrices())}
+function openEdit(id){
+  const it=items.get(id);editing=id;
+  $('eName').value=it.name;$('eCat').value=it.cat||'';$('eQty').value=num(it.qty);$('eCost').value=num(it.cost);$('eMk').value=num(it.mk);
+  $('eMode').value=$('eMode').dataset.was=it.mode;
+  $('editError').textContent='';editPreview();$('edit').showModal();
+}
+$('editForm').addEventListener('input',editPreview);
+// Convert the markup when its type changes, so the selling price stays the same.
+$('eMode').addEventListener('change',()=>{
+  const it=editPrices(),p=profit({...it,mode:$('eMode').dataset.was});
+  $('eMk').value=it.mode==='php'?round(p):(it.cost?Math.floor(p/it.cost*10000+1e-6)/100:0); // Rounded down, so the price doesn't go up a peso.
+  $('eMode').dataset.was=it.mode;editPreview();
+});
+$('editCancel').addEventListener('click',()=>$('edit').close());
+$('editForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const name=$('eName').value.trim(),other=sameName(name,editing);
+  if(!name||other){$('editError').textContent=other?'Not saved: '+other[1].name+' is already in the inventory. Use a different name.':'Type a name for the item.';$('eName').focus();return}
+  items.set(editing,{...items.get(editing),name,cat:$('eCat').value.trim(),qty:Math.max(0,num($('eQty').value)),...editPrices()});
+  write(editing);render();$('edit').close();
+});
 
 const byAdded=(a,b)=>(a.created||0)-(b.created||0);
 const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
@@ -124,10 +132,9 @@ const SORTS={
   'stock-desc':(a,b)=>byStock(b,a)||byName(a,b),
 };
 
-// Put the rows in the chosen order, but never move them while one is being edited.
+// Put the rows in the chosen order.
 function order(){
   const list=$('list');
-  if(list.contains(document.activeElement))return;
   const by=SORTS[$('sort').value];
   const els=[...items].sort((a,b)=>by(a[1],b[1])).map(([id])=>rows.get(id).el);
   if(els.some((el,i)=>list.children[i]!==el))list.append(...els);
@@ -141,7 +148,9 @@ function render(){
   for(const [id,it] of sorted){
     let row=rows.get(id);
     if(!row){row=makeRow(id);rows.set(id,row);$('list').append(row.el)}
-    for(const k in row.f){const e=row.f[k],v=String(it[k]??'');if(document.activeElement!==e&&e.value!==v)e.value=v}
+    const show={name:it.name,cat:it.cat||'–',qty:num(it.qty),cost:peso(num(it.cost)),mk:it.mode==='pct'?num(it.mk)+'%':peso(num(it.mk))};
+    for(const k in show)row.f[k].textContent=show[k];
+    row.edit.setAttribute('aria-label','Edit '+it.name);
     const gain=sell(it)-num(it.cost);
     row.price.textContent=whole(sell(it));
     const s=document.createElement('small');s.textContent=(gain<0?'Loss ':'Profit ')+peso(Math.abs(gain))+' each';if(gain<0)s.className='loss';row.price.append(s);
@@ -241,10 +250,11 @@ function addItem(name,cat,qty,cost,mode,mk){
   const id=newId();
   items.set(id,{name,cat,qty,cost,mode,mk,created:Date.now()});write(id);render();
 }
+const priceNote=it=>'Selling price: '+whole(sell(it))+' (profit '+peso(sell(it)-it.cost)+' each)';
 function preview(){
   if($('cost').value===''){$('preview').textContent='';return}
   const it={cost:num($('cost').value),mk:num($('mk').value),mode:$('mode').value};
-  $('preview').textContent='Selling price: '+whole(sell(it))+' (profit '+peso(sell(it)-it.cost)+' each)';
+  $('preview').textContent=priceNote(it);
 }
 $('add').addEventListener('input',preview);
 // Save the new product, and keep the category and markup for the next one.
@@ -291,7 +301,6 @@ $('search').addEventListener('input',render);
 // Remember the chosen order in this browser.
 try{const v=localStorage.getItem('sari-sort');if(SORTS[v])$('sort').value=v}catch(e){}
 $('sort').addEventListener('change',()=>{order();try{localStorage.setItem('sari-sort',$('sort').value)}catch(e){}});
-$('list').addEventListener('focusout',()=>setTimeout(order));
 
 // Settings: color palettes. The colors here are only the samples shown; style.css has the ones the page uses.
 const PALETTES={
@@ -321,9 +330,9 @@ choices('palettes','palette',PALETTES);choices('themes','theme',THEMES);
 // The version comes from server.py. Opened directly as a file, the page can't know it.
 if(location.protocol!=='file:')api('/api/version').then(v=>{$('versionTitle').textContent='Version '+v.version}).catch(()=>{});
 
-// desktop.py calls this when GitHub has a newer version. A sale or merge being entered is finished first.
+// desktop.py calls this when GitHub has a newer version. A sale, edit or merge being entered is finished first.
 function offerUpdate(version){
-  const open=[$('sale'),$('merge'),$('similar')].find(d=>d.open);
+  const open=[$('sale'),$('edit'),$('merge'),$('similar')].find(d=>d.open);
   if(open){open.addEventListener('close',()=>offerUpdate(version),{once:true});return}
   $('updateTitle').textContent='Update to v'+version+' available. Install now?';
   $('updateNote').textContent='Your items and sales are kept. If you choose Later, the app asks again the next time you open it.';

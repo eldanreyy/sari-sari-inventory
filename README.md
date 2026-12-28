@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.5**
+**Version 1.0.6**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -34,7 +34,17 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.5
+## What's new in 1.0.6
+
+- **Edit button:** each item in the Inventory tab has an Edit button next to Delete. It opens a window to change the name, category, stock, original price and markup.
+- **No accidental changes:** the list can't be typed in anymore, and nothing changes until you click Save.
+
+If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
+
+<details>
+<summary>Older versions</summary>
+
+### 1.0.5
 
 - **Weekly sales:** the Sales tab also shows the totals for the whole week, and for each day in it.
 - **Add stock:** search for a product and type how many came in. New product appears when nothing matches.
@@ -42,11 +52,6 @@ Earlier versions saved items only in the browser. To move them into the database
 - **Did you mean ...?:** before saving a new product, the app shows the ones with a similar name.
 - **Merge duplicates:** turn two entries for the same product into one, with their stock and sales together.
 - **Load backup:** products are matched by name, so loading a backup doesn't make duplicates.
-
-If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
-
-<details>
-<summary>Older versions</summary>
 
 ### 1.0.4
 
@@ -92,10 +97,10 @@ The app has four tabs:
 - **Undo a sale:** in the **Sales** tab, choose the day, click **Show each sale, or undo one**, then click **Undo** and **Confirm** within 3 seconds. The sale is removed and its stock is added back. If the item has been deleted, only the sale is removed.
 - **Did you mean ...?:** before saving a new product, the app looks for similar names, such as "Coke 290 ml" and "Coke 290ml". Click **Use this one** to add stock to the product you already have, or **Add as new product** if it really is different, such as another size.
 - **One entry per product:** two items can't have the same name. Capital letters and extra spaces don't count, so "Coke 290ml" and "coke  290ML" are the same. If you use a name you already have, the app opens that product instead. If you already have duplicates, merge them first; the rule starts once none are left.
-- **Edit an item:** change any value in the list. It saves when you leave the box.
+- **Edit an item:** click **Edit** next to it, change its name, category, stock, original price or markup, then click **Save**. **Cancel** keeps it as it was.
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
-- **Sort:** order the list by date added, name or stock. Your choice is remembered. After an edit, the item moves to its new place once you click outside the list.
+- **Sort:** order the list by date added, name or stock. Your choice is remembered.
 - **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Under **Light or dark**, choose **Light**, **Dark**, or **Same as Windows** to follow your Windows setting.
 - **Merge duplicates:** if the same product is listed twice, click **Merge duplicates** in the **Inventory** tab. Pick the two products, choose which one to keep, then click **Merge**. Their stock is added together, past sales move to the kept product, and the other one is deleted. The kept product keeps its own name, category and prices.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.

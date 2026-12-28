@@ -38,7 +38,7 @@ There are no automated tests. Check changes in a browser.
 
 ## Before adding a feature
 
-- **New item field:** update `SCHEMA`, `UPSERT`, `SELECT` and `clean()` in `server.py`; the form and column headings in `index.html`; `makeRow`, `addItem`, the submit handler and `readBackup` in `app.js`; and the row grid in `style.css`. `CREATE TABLE IF NOT EXISTS` won't change existing databases, so add an `ALTER TABLE` step. Old backup files must still load.
+- **New item field:** update `SCHEMA`, `UPSERT`, `SELECT` and `clean()` in `server.py`; the add form, edit form and column headings in `index.html`; `makeRow`, `render`, `openEdit`, `addItem`, both submit handlers and `readBackup` in `app.js`; and the row grid in `style.css`. `CREATE TABLE IF NOT EXISTS` won't change existing databases, so add an `ALTER TABLE` step. Old backup files must still load.
 - **New version:** follow `RELEASING.md`. `APP_VERSION` in `server.py` is the only place the code has the number (`1.0.3` is tagged `v1.0.3`). Start the commit title with `Version X.Y.Z:`. Installed apps look for the `v` tag and an attached file named exactly `SariSariInventory.exe`.
 - **New color palette:** add its colors to `style.css` (`:root[data-palette="..."]`, light and dark) and its name and samples to `PALETTES` in `app.js`. The choice is kept in `localStorage` as `sari-palette`, and a script in the `<head>` of `index.html` applies it. Light or dark works the same way, with `data-theme` and `sari-theme`; empty means follow Windows. Keep text contrast at 4.5:1 or more.
 - **New page file:** add it to `PAGES` in `server.py` (only listed files are served) and to `--add-data` in the build command.

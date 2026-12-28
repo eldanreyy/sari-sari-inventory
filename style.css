@@ -80,6 +80,9 @@ th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywh
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(480px,calc(100vw - 32px))}
 dialog::backdrop{background:rgb(0 0 0/.5)}
 #saleForm,#mergeForm{display:block;border:0;padding:0}
+#editForm{border:0;padding:0;grid-template-columns:1fr 1fr}
+#editForm .wide{grid-column:1/-1}
+#editPreview{margin:0;color:var(--mute)}
 .find{display:flex;gap:8px;margin:12px 0}
 #saleList{height:min(340px,42vh);overflow:auto;border-block:1px solid var(--line)}
 .pick{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -91,8 +94,8 @@ dialog::backdrop{background:rgb(0 0 0/.5)}
 .count button{width:38px;padding:8px 0;font-weight:700;color:var(--ink)}
 .count input{width:58px;text-align:center;color:var(--ink)}
 #saleTotal{margin:12px 0;font-size:21px;font-weight:700}
-#saleError,#mergeError{margin:0 0 12px;color:var(--bad)}
-#saleError:empty,#mergeError:empty{display:none}
+#saleError,#mergeError,#editError{margin:0 0 12px;color:var(--bad)}
+#saleError:empty,#mergeError:empty,#editError:empty{display:none}
 #similarList{margin-bottom:14px}
 #similarList button{flex:none}
 #mergeForm label{margin-bottom:10px}
@@ -104,10 +107,12 @@ button:disabled{opacity:.45;cursor:default}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px}
 .tools input{flex:1 1 220px;width:auto}
 .tools select{width:auto}
-.head,.row{display:grid;grid-template-columns:2fr 1.2fr .7fr 1fr 1.4fr 1.1fr 84px;gap:8px;align-items:center}
+.head,.row{display:grid;grid-template-columns:2fr 1.2fr .7fr 1fr 1fr 1.2fr 150px;gap:8px;align-items:center}
 .head{font-size:12px;color:var(--mute);font-weight:700;padding:0 10px 6px}
 .row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:6px}
-.row label>i{display:none;font-style:normal}
+.cell{min-width:0;overflow-wrap:anywhere}
+.cell>i{display:none;font-style:normal;font-size:12px;color:var(--mute)}
+.acts{display:flex;gap:4px;justify-content:flex-end}
 #dSales .del{padding:4px 8px}
 .price{font-size:18px;font-weight:700}
 .price small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
@@ -117,6 +122,6 @@ button:disabled{opacity:.45;cursor:default}
 @media (max-width:760px){
 .head{display:none}
 .row{grid-template-columns:1fr 1fr}
-.row label>i{display:block}
+.cell>i{display:block}
 .row .wide{grid-column:1/-1}
 }

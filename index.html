@@ -33,7 +33,7 @@
 </div>
 
 <div id="inventory" hidden>
-<p class="sub">Prices in Philippine pesos. Changes to an item save when you leave the box.</p>
+<p class="sub">Prices in Philippine pesos. To change an item, click Edit next to it.</p>
 <div class="stats">
 <div><b id="sCount">0</b><span>Items</span></div>
 <div><b id="sCost">₱0.00</b><span>Stock value at original price</span></div>
@@ -108,6 +108,11 @@
 <section class="card" aria-labelledby="versionTitle">
 <h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.0.6 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Edit button:</b> each item in the Inventory tab has an Edit button next to Delete. It opens a window to change the name, category, stock, original price and markup.</li>
+<li><b>No accidental changes:</b> the list can't be typed in anymore, and nothing changes until you click Save.</li>
+</ul>
 <h3>Version 1.0.5 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Weekly sales:</b> the Sales tab also shows the totals for the whole week, and for each day in it.</li>
@@ -154,6 +159,19 @@
 <p id="saleTotal"></p>
 <p id="saleError" role="alert"></p>
 <div class="buttons"><button id="saleCancel" type="button">Cancel</button><button id="saleOk" class="primary" type="submit">Save sale</button></div>
+</form>
+</dialog>
+<dialog id="edit" aria-labelledby="editTitle">
+<form id="editForm">
+<h2 id="editTitle" class="wide">Edit item</h2>
+<label class="wide">Item name<input id="eName" required maxlength="80"></label>
+<label>Category<input id="eCat" maxlength="40" list="cats"></label>
+<label>Stock<input id="eQty" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>Original price ₱<input id="eCost" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>Markup<span class="mk"><select id="eMode" aria-label="Markup type"><option value="pct">%</option><option value="php">₱</option></select><input id="eMk" type="number" step="any" inputmode="decimal" aria-label="Markup amount" required></span></label>
+<p id="editPreview" class="wide" role="status"></p>
+<p id="editError" class="wide" role="alert"></p>
+<div class="buttons wide"><button id="editCancel" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>
 </form>
 </dialog>
 <dialog id="similar" aria-labelledby="similarTitle">
