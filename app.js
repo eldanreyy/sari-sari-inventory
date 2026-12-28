@@ -304,14 +304,27 @@ $('sort').addEventListener('change',()=>{order();try{localStorage.setItem('sari-
 
 // Settings: the store name shown as the page title. Empty means the original title.
 const TITLE=$('storeTitle').textContent;
-const showStore=()=>{$('storeTitle').textContent=$('storeName').value.trim()||TITLE};
-try{$('storeName').value=localStorage.getItem('sari-store')||''}catch(e){}
-showStore();
-$('storeName').addEventListener('input',()=>{
-  showStore();
-  try{localStorage.setItem('sari-store',$('storeName').value.trim());$('storeNote').textContent=''}
-  catch(e){$('storeNote').textContent='The store name could not be saved.'}
-});
+let store='';
+try{store=localStorage.getItem('sari-store')||''}catch(e){}
+// Shows the saved name. The box can only be typed in after Edit is clicked.
+function showStore(editing){
+  $('storeTitle').textContent=store||TITLE;
+  $('storeName').value=store;$('storeName').disabled=!editing;$('storeNote').textContent='';
+  $('storeEdit').hidden=editing;$('storeSave').hidden=$('storeCancel').hidden=!editing;
+  if(editing)$('storeName').select();
+}
+function saveStore(){
+  const name=$('storeName').value.trim();
+  try{localStorage.setItem('sari-store',name)}
+  catch(e){$('storeNote').textContent='The store name could not be saved.';return}
+  store=name;showStore(false);$('storeEdit').focus();
+}
+const cancelStore=()=>{showStore(false);$('storeEdit').focus()};
+showStore(false);
+$('storeEdit').addEventListener('click',()=>showStore(true));
+$('storeSave').addEventListener('click',saveStore);
+$('storeCancel').addEventListener('click',cancelStore);
+$('storeName').addEventListener('keydown',e=>{if(e.key==='Enter')saveStore();else if(e.key==='Escape')cancelStore()});
 
 // Settings: color palettes. The colors here are only the samples shown; style.css has the ones the page uses.
 const PALETTES={

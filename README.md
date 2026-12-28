@@ -36,7 +36,7 @@ Earlier versions saved items only in the browser. To move them into the database
 
 ## What's new in 1.0.8
 
-- **Store name:** type your own store's name in the Settings tab to show it at the top of the app.
+- **Store name:** click Edit in the Settings tab and type your own store's name to show it at the top of the app.
 - **Shorter window title:** the window is now called SSI.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
@@ -112,7 +112,7 @@ The app has four tabs:
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered.
-- **Use your store name:** in the **Settings** tab, type it under **Store name**. The title at the top of the app changes as you type and is remembered on this computer. Leave it empty to use the original title. It is not part of backup files.
+- **Use your store name:** in the **Settings** tab, click **Edit** under **Store name**, type the name, then click **Save**. **Cancel** keeps it as it was. It becomes the title at the top of the app and is remembered on this computer. Leave it empty to use the original title. It is not part of backup files.
 - **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Under **Light or dark**, choose **Light**, **Dark**, or **Same as Windows** to follow your Windows setting.
 - **Merge duplicates:** if the same product is listed twice, click **Merge duplicates** in the **Inventory** tab. Pick the two products, choose which one to keep, then click **Merge**. Their stock is added together, past sales move to the kept product, and the other one is deleted. The kept product keeps its own name, category and prices.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.
