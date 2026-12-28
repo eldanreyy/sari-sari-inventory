@@ -302,6 +302,17 @@ $('search').addEventListener('input',render);
 try{const v=localStorage.getItem('sari-sort');if(SORTS[v])$('sort').value=v}catch(e){}
 $('sort').addEventListener('change',()=>{order();try{localStorage.setItem('sari-sort',$('sort').value)}catch(e){}});
 
+// Settings: the store name shown as the page title. Empty means the original title.
+const TITLE=$('storeTitle').textContent;
+const showStore=()=>{$('storeTitle').textContent=$('storeName').value.trim()||TITLE};
+try{$('storeName').value=localStorage.getItem('sari-store')||''}catch(e){}
+showStore();
+$('storeName').addEventListener('input',()=>{
+  showStore();
+  try{localStorage.setItem('sari-store',$('storeName').value.trim());$('storeNote').textContent=''}
+  catch(e){$('storeNote').textContent='The store name could not be saved.'}
+});
+
 // Settings: color palettes. The colors here are only the samples shown; style.css has the ones the page uses.
 const PALETTES={
   '':['Original','#0b6e4f','#4cc79a','#d5ded9','#ffe08a','#17241f'],

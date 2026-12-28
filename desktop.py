@@ -10,7 +10,7 @@ import webview
 import server
 import update
 
-TITLE = "Sari-Sari Inventory"
+TITLE = "SSI"
 # Keep the port the same between runs: the saved sort order belongs to the address.
 PORT = 8918
 ALREADY_EXISTS = 183

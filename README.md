@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.7**
+**Version 1.0.8**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -34,16 +34,21 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.7
+## What's new in 1.0.8
 
-- **Sales gallery:** the Sales tab shows a card with the sales, profit and pieces sold for each day, week or month. Choose Daily, Weekly or Monthly at the top.
-- **Monthly sales:** see the totals for each month of the year.
-- **Sales details:** click a card to see each item sold. For a day, you can also undo a sale.
+- **Store name:** type your own store's name in the Settings tab to show it at the top of the app.
+- **Shorter window title:** the window is now called SSI.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.0.7
+
+- **Sales gallery:** the Sales tab shows a card with the sales, profit and pieces sold for each day, week or month. Choose Daily, Weekly or Monthly at the top.
+- **Monthly sales:** see the totals for each month of the year.
+- **Sales details:** click a card to see each item sold. For a day, you can also undo a sale.
 
 ### 1.0.6
 
@@ -93,7 +98,7 @@ The app has four tabs:
 - **Home:** the **Add Sale** button, today's sales, and the items running low (5 or fewer left).
 - **Inventory:** add, edit, search and sort items, and make backups.
 - **Sales:** a gallery of cards with the sales for each day, week or month, and undo.
-- **Settings:** choose the color theme and light or dark, and see what changed in each version.
+- **Settings:** set your store name, choose the color theme and light or dark, and see what changed in each version.
 
 - **Add stock:** in the **Inventory** tab, type part of a product's name under **Add stock**. Type how many came in next to the right product and click **Add**. They are added to the stock it already has.
 - **Add a new product:** search for it under **Add stock** first. If nothing matches, click **New product** and enter its category, stock, original price and markup. The selling price appears as you type.
@@ -107,6 +112,7 @@ The app has four tabs:
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered.
+- **Use your store name:** in the **Settings** tab, type it under **Store name**. The title at the top of the app changes as you type and is remembered on this computer. Leave it empty to use the original title. It is not part of backup files.
 - **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Under **Light or dark**, choose **Light**, **Dark**, or **Same as Windows** to follow your Windows setting.
 - **Merge duplicates:** if the same product is listed twice, click **Merge duplicates** in the **Inventory** tab. Pick the two products, choose which one to keep, then click **Merge**. Their stock is added together, past sales move to the kept product, and the other one is deleted. The kept product keeps its own name, category and prices.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sari-sari store inventory</title>
+<title>SSI</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito+Sans:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <script>try{const d=document.documentElement.dataset;d.palette=localStorage.getItem('sari-palette')||'';d.theme=localStorage.getItem('sari-theme')||''}catch(e){} // Here, so the page never flashes the wrong colors.</script>
 </head>
 <body>
 <main>
-<h1>Sari-sari store inventory</h1>
+<h1 id="storeTitle">Sari-sari store inventory</h1>
 <nav id="tabs" aria-label="Pages"><button type="button" data-tab="home" aria-current="page">Home</button><button type="button" data-tab="inventory">Inventory</button><button type="button" data-tab="summary">Sales</button><button type="button" data-tab="settings">Settings</button></nav>
 <p id="nodb" hidden>Not using the database: items here are saved only in this browser. To move them, click Download backup, open start.bat, then click Load backup on the page that opens.</p>
 <p id="status" role="status"></p>
@@ -77,6 +77,12 @@
 </div>
 
 <div id="settings" hidden>
+<section class="card" aria-labelledby="storeNameTitle">
+<h2 id="storeNameTitle">Store name</h2>
+<p class="sub">Type your store's name to show it at the top of the app. It is remembered. Leave it empty to use the original title.</p>
+<input id="storeName" maxlength="60" autocomplete="off" placeholder="e.g. Aling Nena's Store" aria-labelledby="storeNameTitle">
+<p id="storeNote" role="status"></p>
+</section>
 <section class="card" aria-labelledby="paletteTitle">
 <h2 id="paletteTitle">Color theme</h2>
 <p class="sub">Choose the colors you like. Your choice is remembered.</p>
@@ -87,6 +93,11 @@
 <section class="card" aria-labelledby="versionTitle">
 <h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.0.8 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Store name:</b> type your own store's name in the Settings tab to show it at the top of the app.</li>
+<li><b>Shorter window title:</b> the window is now called SSI.</li>
+</ul>
 <h3>Version 1.0.7 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Sales gallery:</b> the Sales tab shows a card with the sales, profit and pieces sold for each day, week or month. Choose Daily, Weekly or Monthly at the top.</li>

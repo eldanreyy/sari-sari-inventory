@@ -20,7 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 # The only place the version is set. The GitHub release tag is the same with a "v" in front.
-APP_VERSION = "1.0.7"
+APP_VERSION = "1.0.8"
 HERE = Path(__file__).resolve().parent
 # A fixed folder, so the window app and the browser version share one inventory.
 DATA = Path(os.environ["LOCALAPPDATA"]) / "SariSariInventory" if "LOCALAPPDATA" in os.environ else HERE
