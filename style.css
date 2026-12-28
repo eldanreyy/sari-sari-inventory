@@ -54,13 +54,27 @@ label{display:block;font-size:12px;color:var(--mute);min-width:0}
 h2{font:700 20px/1.2 "Baloo 2",system-ui,sans-serif;margin:0;overflow-wrap:anywhere}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:20px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.bar input{width:auto}
-.card .stats{border:0;padding:0;margin:8px 0 0}
-#wRange{color:var(--mute)}
-#dNote{margin:8px 0 0;color:var(--mute)}
-#dNote:empty{display:none}
-.card details{margin-top:10px}
-.card summary{cursor:pointer}
+.card .stats,#period .stats{border:0;padding:0;margin:8px 0 0}
+#views,#pages{display:flex;align-items:center}
+#views button{border-radius:0;margin-left:-1px}
+#views button:first-child{border-radius:6px 0 0 6px;margin-left:0}
+#views button:last-child{border-radius:0 6px 6px 0}
+#views button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:700}
+#pages{gap:8px}
+#pageTitle{min-width:150px;text-align:center}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:16px}
+.sales-card{text-align:left;border-radius:10px;padding:14px;overflow-wrap:anywhere}
+.sales-card:hover:enabled{border-color:var(--accent)}
+.sales-card.now{border:2px solid var(--accent);padding:13px}
+.sales-card:disabled{opacity:1;background:none;color:var(--mute)}
+.sales-card span,.sales-card small{display:block;font-size:13px;color:var(--mute)}
+.sales-card b{display:block;font-size:21px;margin:4px 0}
+@media (max-width:480px){#gallery{grid-template-columns:1fr 1fr;gap:8px}.sales-card{padding:10px}.sales-card.now{padding:9px}.sales-card b{font-size:18px}}
+#salesNote,#pNote{margin:12px 0 0;color:var(--mute)}
+#salesNote:empty,#pNote:empty{display:none}
+#period .buttons{margin-top:14px}
+details{margin-top:10px}
+summary{cursor:pointer}
 table{width:100%;border-collapse:collapse;margin-top:8px}
 th,td{text-align:right;padding:6px 0 6px 10px;border-top:1px solid var(--line)}
 th{font-size:12px;color:var(--mute);border-top:0}
@@ -113,7 +127,7 @@ button:disabled{opacity:.45;cursor:default}
 .cell{min-width:0;overflow-wrap:anywhere}
 .cell>i{display:none;font-style:normal;font-size:12px;color:var(--mute)}
 .acts{display:flex;gap:4px;justify-content:flex-end}
-#dSales .del{padding:4px 8px}
+#pSales .del{padding:4px 8px}
 .price{font-size:18px;font-weight:700}
 .price small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
 .price small.loss{color:var(--bad);font-weight:700}

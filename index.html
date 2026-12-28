@@ -68,33 +68,12 @@
 </div>
 
 <div id="summary" hidden>
-<section class="card" aria-labelledby="salesTitle">
-<div class="bar"><h2 id="salesTitle">Daily sales</h2><input id="day" type="date" aria-label="Day to show"></div>
-<div class="stats">
-<div><b id="dTotal">₱0.00</b><span>Sales</span></div>
-<div><b id="dProfit">₱0.00</b><span>Profit</span></div>
-<div><b id="dQty">0</b><span>Pieces sold</span></div>
+<div class="bar">
+<div id="views" role="group" aria-label="Group sales by"><button type="button" data-view="day" aria-pressed="true">Daily</button><button type="button" data-view="week" aria-pressed="false">Weekly</button><button type="button" data-view="month" aria-pressed="false">Monthly</button></div>
+<div id="pages"><button id="older" type="button" aria-label="Older sales">‹</button><h2 id="pageTitle" aria-live="polite"></h2><button id="newer" type="button" aria-label="Newer sales">›</button></div>
 </div>
-<p id="dNote">Loading sales…</p>
-<details id="dMore" hidden><summary>Show items sold</summary>
-<table><thead><tr><th>Item</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="dList"></tbody></table>
-</details>
-<details id="dEach" hidden><summary>Show each sale, or undo one</summary>
-<table><thead><tr><th>Item</th><th>Time</th><th>Sold</th><th>Sales</th><th></th></tr></thead><tbody id="dSales"></tbody></table>
-</details>
-</section>
-<section class="card" aria-labelledby="weekTitle">
-<div class="bar"><h2 id="weekTitle">Weekly sales</h2><span id="wRange"></span></div>
-<div class="stats">
-<div><b id="wTotal">₱0.00</b><span>Sales</span></div>
-<div><b id="wProfit">₱0.00</b><span>Profit</span></div>
-<div><b id="wQty">0</b><span>Pieces sold</span></div>
-</div>
-<table id="wTable" hidden><thead><tr><th>Day</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="wDays"></tbody></table>
-<details id="wMore" hidden><summary>Show items sold this week</summary>
-<table><thead><tr><th>Item</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="wList"></tbody></table>
-</details>
-</section>
+<p id="salesNote" role="status">Loading sales…</p>
+<div id="gallery"></div>
 </div>
 
 <div id="settings" hidden>
@@ -108,6 +87,12 @@
 <section class="card" aria-labelledby="versionTitle">
 <h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.0.7 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Sales gallery:</b> the Sales tab shows a card with the sales, profit and pieces sold for each day, week or month. Choose Daily, Weekly or Monthly at the top.</li>
+<li><b>Monthly sales:</b> see the totals for each month of the year.</li>
+<li><b>Sales details:</b> click a card to see each item sold. For a day, you can also undo a sale.</li>
+</ul>
 <h3>Version 1.0.6 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Edit button:</b> each item in the Inventory tab has an Edit button next to Delete. It opens a window to change the name, category, stock, original price and markup.</li>
@@ -173,6 +158,25 @@
 <p id="editError" class="wide" role="alert"></p>
 <div class="buttons wide"><button id="editCancel" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>
 </form>
+</dialog>
+<dialog id="period" aria-labelledby="periodTitle">
+<h2 id="periodTitle"></h2>
+<div class="stats">
+<div><b id="pTotal">₱0.00</b><span>Sales</span></div>
+<div><b id="pProfit">₱0.00</b><span>Profit</span></div>
+<div><b id="pQty">0</b><span>Pieces sold</span></div>
+</div>
+<p id="pNote" role="status"></p>
+<details id="pMore" open><summary>Items sold</summary>
+<table><thead><tr><th>Item</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="pList"></tbody></table>
+</details>
+<details id="pEach"><summary>Show each sale, or undo one</summary>
+<table><thead><tr><th>Item</th><th>Time</th><th>Sold</th><th>Sales</th><th></th></tr></thead><tbody id="pSales"></tbody></table>
+</details>
+<details id="pByDay"><summary>Show each day</summary>
+<table><thead><tr><th>Day</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="pDays"></tbody></table>
+</details>
+<div class="buttons"><button id="periodClose" type="button">Close</button></div>
 </dialog>
 <dialog id="similar" aria-labelledby="similarTitle">
 <h2 id="similarTitle"></h2>

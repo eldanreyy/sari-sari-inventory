@@ -194,7 +194,7 @@ function openTab(tab){
   }
   scrollTo(0,0);
   if(ready&&tab==='home')showToday();
-  if(ready&&tab==='summary')showDay();
+  if(ready&&tab==='summary')showSales();
 }
 $('tabs').addEventListener('click',e=>{if(e.target.dataset.tab)openTab(e.target.dataset.tab)});
 
@@ -330,9 +330,9 @@ choices('palettes','palette',PALETTES);choices('themes','theme',THEMES);
 // The version comes from server.py. Opened directly as a file, the page can't know it.
 if(location.protocol!=='file:')api('/api/version').then(v=>{$('versionTitle').textContent='Version '+v.version}).catch(()=>{});
 
-// desktop.py calls this when GitHub has a newer version. A sale, edit or merge being entered is finished first.
+// desktop.py calls this when GitHub has a newer version. An open window, such as a sale being entered, is finished first.
 function offerUpdate(version){
-  const open=[$('sale'),$('edit'),$('merge'),$('similar')].find(d=>d.open);
+  const open=[$('sale'),$('edit'),$('period'),$('merge'),$('similar')].find(d=>d.open);
   if(open){open.addEventListener('close',()=>offerUpdate(version),{once:true});return}
   $('updateTitle').textContent='Update to v'+version+' available. Install now?';
   $('updateNote').textContent='Your items and sales are kept. If you choose Later, the app asks again the next time you open it.';
@@ -431,7 +431,7 @@ $('saleForm').addEventListener('submit',async e=>{
   if(!sold)return;
   if(useDb)flush();else write(...list.map(s=>s.item));
   $('sale').close();render();
-  $('day').value=today();showDay();showToday();
+  anchor=today();showSales();showToday();
 });
 
 // Remove a sale and put its stock back.
@@ -451,9 +451,9 @@ async function undoSale(s,button){
     busy=false;
   }
   button.disabled=false;
-  if(error){$('dNote').textContent=error;return}
+  if(error){$($('period').open?'pNote':'salesNote').textContent=error;return}
   if(useDb)flush();else if(items.has(s.item))write(s.item);
-  render();showDay();showToday();
+  render();showSales();showToday();
 }
 
 // Merge duplicates: add one item's stock and sales to another, then delete it.
@@ -511,16 +511,14 @@ $('mergeForm').addEventListener('submit',async e=>{
   merging=false;controls.forEach(c=>c.disabled=false);
   if(!done)return;
   if(useDb)flush();else write(keep,remove);
-  $('merge').close();render();showDay();showToday();
+  $('merge').close();render();showSales();showToday();
 });
 
-// Daily and weekly sales summaries
+// Sales summaries
 const dateKey=d=>new Date(d).toLocaleDateString('en-CA');
 const today=()=>dateKey(Date.now());
 const addDays=(day,n)=>{const d=new Date(day+'T00:00');d.setDate(d.getDate()+n);return d};
-// The sales of this many days, starting with this one.
-async function salesFrom(day,days){
-  const from=addDays(day,0),to=addDays(day,days);
+async function salesBetween(from,to){
   return useDb?api('/api/sales?from='+from.getTime()+'&to='+to.getTime()):localSales().filter(s=>s.sold>=from&&s.sold<to);
 }
 function addUp(list){
@@ -547,40 +545,84 @@ function showItems(letter,list){
 }
 async function showToday(){
   let list;
-  try{list=await salesFrom(today(),1)}catch(e){}
+  try{list=await salesBetween(addDays(today(),0),addDays(today(),1))}catch(e){}
   showTotals('t',list);
 }
-// Show the chosen day, and the Monday to Sunday week it is in.
-async function showDay(){
-  const day=$('day').value||today();$('day').value=day;
-  const monday=dateKey(addDays(day,-(addDays(day,0).getDay()+6)%7));
-  let week,note='';
-  try{week=await salesFrom(monday,7)}
-  catch(e){week=[];note='The sales for this day could not be read. Choose the day again to retry.'}
-  if($('day').value!==day)return; // Another day was chosen while this one loaded.
-  const list=week.filter(s=>dateKey(s.sold)===day);
-  showTotals('d',note?null:list);
-  $('dNote').textContent=note||(list.length?'':'No sales on this day.');
-  $('dEach').hidden=!list.length;
-  $('dSales').replaceChildren(...[...list].reverse().map(s=>{
+// Sales tab: a gallery with one card for each day, week or month. A card opens its details.
+// Daily and weekly show the month that has the anchor day in it. Monthly shows its year.
+let view='day',anchor=today(),opened; // The start time of the period whose details are open.
+let periods=[];
+const VIEWS={
+  day:{now:'Today',title:{weekday:'short',month:'short',day:'numeric'}},
+  week:{now:'This week'},
+  month:{now:'This month',title:{month:'long'}},
+};
+const showDate=(d,options)=>new Date(d).toLocaleDateString('en-PH',options);
+const lastDay=p=>new Date(p.to-1);
+function periodTitle(p,year){
+  const options={...VIEWS[view].title||{month:'short',day:'numeric'},...year&&{year:'numeric'}};
+  return view==='week'?showDate(p.from,{month:'short',day:'numeric'})+' to '+showDate(lastDay(p),options):showDate(p.from,options);
+}
+// The start of the page shown, or of one this many pages later.
+function pageStart(by=0){const a=addDays(anchor,0);return view==='month'?new Date(a.getFullYear()+by,0,1):new Date(a.getFullYear(),a.getMonth()+by,1)}
+// The days, weeks (Monday to Sunday) or months on this page, without the ones still to come. Newest first.
+function pagePeriods(){
+  const from=pageStart(),end=pageStart(1),list=[];
+  if(view==='week')from.setDate(1-(from.getDay()+6)%7);
+  while(from<end&&from<=Date.now()){
+    const p={from:new Date(from)};
+    if(view==='month')from.setMonth(from.getMonth()+1);else from.setDate(from.getDate()+(view==='week'?7:1));
+    list.push({...p,to:new Date(from)});
+  }
+  return list.reverse();
+}
+function salesCard(p){
+  const b=document.createElement('button'),name=document.createElement('span'),total=document.createElement('b'),more=document.createElement('small');
+  const sum=addUp(p.sales),now=p.from<=Date.now()&&p.to>Date.now();
+  b.type='button';b.className='sales-card'+(now?' now':'');b.disabled=!p.sales.length;
+  name.textContent=(now?VIEWS[view].now+' · ':'')+periodTitle(p);total.textContent=peso(sum.total);
+  more.textContent=p.sales.length?'Profit '+peso(round(sum.profit))+' · '+sum.qty+' sold':'No sales';
+  b.append(name,total,more);b.addEventListener('click',()=>{opened=p.from.getTime();showPeriod(p);$('period').showModal()});
+  return b;
+}
+// Read the sales for this page and show its cards.
+async function showSales(){
+  const page=view+anchor,list=pagePeriods();
+  for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.view===view);
+  $('pageTitle').textContent=showDate(pageStart(),view==='month'?{year:'numeric'}:{month:'long',year:'numeric'});
+  $('newer').disabled=pageStart(1)>Date.now();
+  let sales,note='';
+  try{sales=await salesBetween(list.at(-1).from,list[0].to)}
+  catch(e){note='The sales could not be read. Open the Sales tab again to retry.'}
+  if(page!==view+anchor)return; // Another page was chosen while this one loaded.
+  periods=note?[]:list.map(p=>({...p,sales:sales.filter(s=>s.sold>=p.from&&s.sold<p.to)}));
+  $('salesNote').textContent=note;$('gallery').replaceChildren(...periods.map(salesCard));
+  const p=periods.find(p=>p.from.getTime()===opened);
+  if($('period').open&&p)showPeriod(p);
+}
+// Fill in the details window: the totals, the items sold, and each sale of a day or each day of a week or month.
+function showPeriod(p){
+  const list=p.sales,byDay=view!=='day';
+  $('periodTitle').textContent=periodTitle(p,true);
+  $('pNote').textContent=list.length?'':'No sales.';
+  showTotals('p',list);showItems('p',list);
+  $('pEach').hidden=byDay||!list.length;$('pByDay').hidden=!byDay||!list.length;
+  $('pSales').replaceChildren(...(byDay?[]:[...list].reverse()).map(s=>{
     const tr=document.createElement('tr'),time=new Date(s.sold).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'});
     for(const v of [s.name,time,s.qty,peso(s.qty*s.price)])tr.insertCell().textContent=v;
     const undo=confirmButton('Undo',b=>undoSale(s,b));undo.title='Undo sale of '+s.name+' at '+time;
     tr.insertCell().append(undo);
     return tr;
   }));
-  showItems('d',list);
-  const show=(n,weekday)=>addDays(monday,n).toLocaleDateString('en-PH',{weekday,month:'short',day:'numeric'});
-  $('wRange').textContent=show(0)+' to '+show(6);
-  showTotals('w',note?null:week);
-  $('wTable').hidden=!!note;
-  $('wDays').replaceChildren(...[0,1,2,3,4,5,6].map(n=>{
-    const key=dateKey(addDays(monday,n));
-    return sumRow(show(n,'short'),addUp(week.filter(s=>dateKey(s.sold)===key)));
-  }));
-  showItems('w',week);
+  const days=new Map();
+  if(byDay)for(const s of list){const d=showDate(s.sold,VIEWS.day.title);if(!days.has(d))days.set(d,[]);days.get(d).push(s)}
+  $('pDays').replaceChildren(...[...days].map(([d,sales])=>sumRow(d,addUp(sales))));
 }
-$('day').addEventListener('change',showDay);
+$('views').addEventListener('click',e=>{if(e.target.dataset.view){view=e.target.dataset.view;showSales()}});
+// The anchor is the newest day of the page, so changing the view stays near it.
+function turnPage(by){const d=dateKey(pageStart(by+1)-1);anchor=d>today()?today():d;showSales()}
+$('older').addEventListener('click',()=>turnPage(-1));$('newer').addEventListener('click',()=>turnPage(1));
+$('periodClose').addEventListener('click',()=>$('period').close());
 
 // Backup files hold [id, item] pairs, the same format as localStorage.
 $('export').addEventListener('click',()=>{
@@ -642,6 +684,6 @@ async function load(){
   $('nodb').hidden=useDb;
   ready=true;
   render();
-  showDay();showToday();
+  showSales();showToday();
 }
 load();

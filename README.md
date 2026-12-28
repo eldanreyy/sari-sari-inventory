@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.6**
+**Version 1.0.7**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -34,15 +34,21 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.6
+## What's new in 1.0.7
 
-- **Edit button:** each item in the Inventory tab has an Edit button next to Delete. It opens a window to change the name, category, stock, original price and markup.
-- **No accidental changes:** the list can't be typed in anymore, and nothing changes until you click Save.
+- **Sales gallery:** the Sales tab shows a card with the sales, profit and pieces sold for each day, week or month. Choose Daily, Weekly or Monthly at the top.
+- **Monthly sales:** see the totals for each month of the year.
+- **Sales details:** click a card to see each item sold. For a day, you can also undo a sale.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.0.6
+
+- **Edit button:** each item in the Inventory tab has an Edit button next to Delete. It opens a window to change the name, category, stock, original price and markup.
+- **No accidental changes:** the list can't be typed in anymore, and nothing changes until you click Save.
 
 ### 1.0.5
 
@@ -86,15 +92,15 @@ The app has four tabs:
 
 - **Home:** the **Add Sale** button, today's sales, and the items running low (5 or fewer left).
 - **Inventory:** add, edit, search and sort items, and make backups.
-- **Sales:** the sales summary for any day and its week, and undo.
+- **Sales:** a gallery of cards with the sales for each day, week or month, and undo.
 - **Settings:** choose the color theme and light or dark, and see what changed in each version.
 
 - **Add stock:** in the **Inventory** tab, type part of a product's name under **Add stock**. Type how many came in next to the right product and click **Add**. They are added to the stock it already has.
 - **Add a new product:** search for it under **Add stock** first. If nothing matches, click **New product** and enter its category, stock, original price and markup. The selling price appears as you type.
 - **Make a sale:** on **Home**, click **Add Sale**. Search for what the customer bought, set how many of each item with **+** or by typing, then click **Save sale**. Each item shows its price and stock, and the total adds up at the bottom. The stock goes down by the amounts sold. You can't sell more than you have in stock.
-- **See daily sales:** the **Sales** tab shows the day's sales, profit and pieces sold. Click **Show items sold** for each item, or choose another date to see that day.
-- **See weekly sales:** under the daily sales, the **Sales** tab shows the totals for the whole week, Monday to Sunday, and for each day in it. Choose any date to see its week.
-- **Undo a sale:** in the **Sales** tab, choose the day, click **Show each sale, or undo one**, then click **Undo** and **Confirm** within 3 seconds. The sale is removed and its stock is added back. If the item has been deleted, only the sale is removed.
+- **See your sales:** in the **Sales** tab, choose **Daily**, **Weekly** or **Monthly**. Each card shows the sales, profit and pieces sold for one day, week (Monday to Sunday) or month. Use **‹** and **›** to see older or newer ones.
+- **See the details:** click a card for each item sold. **Show each day** lists the days of a week or month.
+- **Undo a sale:** in the **Sales** tab, choose **Daily**, click the day's card, click **Show each sale, or undo one**, then click **Undo** and **Confirm** within 3 seconds. The sale is removed and its stock is added back. If the item has been deleted, only the sale is removed.
 - **Did you mean ...?:** before saving a new product, the app looks for similar names, such as "Coke 290 ml" and "Coke 290ml". Click **Use this one** to add stock to the product you already have, or **Add as new product** if it really is different, such as another size.
 - **One entry per product:** two items can't have the same name. Capital letters and extra spaces don't count, so "Coke 290ml" and "coke  290ML" are the same. If you use a name you already have, the app opens that product instead. If you already have duplicates, merge them first; the rule starts once none are left.
 - **Edit an item:** click **Edit** next to it, change its name, category, stock, original price or markup, then click **Save**. **Cancel** keeps it as it was.
