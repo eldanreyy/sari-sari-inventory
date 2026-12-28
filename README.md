@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.9**
+**Version 1.0.10**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -34,17 +34,23 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.9
+## What's new in 1.0.10
 
-- **Product images:** each item shows its picture in the Inventory list, Add stock and Add Sale, with a bigger one in the Edit window. Items without one show a colored tile with their first letters.
-- **Add image:** click Edit next to an item to choose a picture on your computer, or to replace the one it has.
-- **Find image:** search Open Food Facts for photos of the product and click the right one. This needs the internet.
-- **Find images for all:** search for every item without an image, one at a time. Clear matches are saved, and the rest are listed so you can choose.
+- **Faster image search:** Find image now shows matching products almost instantly, from a list of products sold in the Philippines kept on your computer. The closest name and size come first. Loading the photos still needs the internet.
+- **Find images for all:** it is much quicker, and you can close its window and keep using the app while it runs. The button shows how far it is.
+- **Product photo list:** the app downloads the list by itself and keeps it up to date. The Settings tab shows when it was last updated.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.0.9
+
+- **Product images:** each item shows its picture in the Inventory list, Add stock and Add Sale, with a bigger one in the Edit window. Items without one show a colored tile with their first letters.
+- **Add image:** click Edit next to an item to choose a picture on your computer, or to replace the one it has.
+- **Find image:** search Open Food Facts for photos of the product and click the right one. This needs the internet.
+- **Find images for all:** search for every item without an image, one at a time. Clear matches are saved, and the rest are listed so you can choose.
 
 ### 1.0.8
 
@@ -117,8 +123,8 @@ The app has four tabs:
 - **One entry per product:** two items can't have the same name. Capital letters and extra spaces don't count, so "Coke 290ml" and "coke  290ML" are the same. If you use a name you already have, the app opens that product instead. If you already have duplicates, merge them first; the rule starts once none are left.
 - **Edit an item:** click **Edit** next to it, change its name, category, stock, original price or markup, then click **Save**. **Cancel** keeps it as it was.
 - **Add an image:** click **Edit** next to an item, then **Add image** (or **Replace image**) to choose a picture on your computer. It is saved right away. Items without an image show a colored tile with their first letters.
-- **Find an image online:** click **Edit**, then **Find image**. The app searches [Open Food Facts](https://world.openfoodfacts.org) for the item's name and shows up to 5 photos. Click the right one to use it. This needs the internet, and sends only the item's name.
-- **Find images for all:** in the **Inventory** tab, this button searches for every item without an image, one at a time. An image is saved only when there is one clear match; the others are listed so you can choose. Click **Stop** at any time. It is slow on purpose, because Open Food Facts allows only about 10 searches a minute.
+- **Find an image online:** click **Edit**, then **Find image**. The app searches [Open Food Facts](https://world.openfoodfacts.org) for the item's name and shows up to 5 photos. Click the right one to use it. The app normally searches its own copy of the products sold in the Philippines, `off_products.db`, which is instant and sends nothing. Showing and saving the photos always needs the internet.
+- **Find images for all:** in the **Inventory** tab, this button searches for every item without an image, one at a time. An image is saved only when there is one clear match; the others are listed so you can choose. You can close the window and keep using the app: the button shows how far it is, and opens the results when it is done. Click **Stop** at any time. With the app's own copy of the products it is quick. Without it, it is slow on purpose, because Open Food Facts allows only about 10 searches a minute.
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered.
@@ -196,6 +202,9 @@ The `sales` table:
 | `dist/SariSariInventory.exe` | The finished app (created when you build it; not in the repository) |
 | `desktop.py` | Shows the inventory in its own window |
 | `update.py` | Checks GitHub for a newer version and installs it |
+| `off_download.py` | Downloads the product photo list from the latest GitHub release |
+| `tools/build_off_index.py` | Makes the product photo list; not part of the app |
+| `tests/` | Automated tests |
 | `start.bat` | Opens the inventory in a browser instead |
 | `server.py` | Serves the page and reads and writes the database |
 | `index.html` | Page structure and the add-item and sale forms |
@@ -203,6 +212,10 @@ The `sales` table:
 | `app.js` | Price calculations, the item list, sales, search, sorting, settings, saving and backups |
 | `icon.ico` | App icon |
 | `RELEASING.md` | Steps for releasing a new version |
+
+## Refreshing the product photo list
+
+The app downloads its copy of Open Food Facts from the latest GitHub release when it opens, if the copy is missing or older. **Settings** shows when it was last updated and how the download is going, and **Check for a newer list** tries again. If a download fails, the old copy stays in use. Maintainers: to make a newer one, see "Refreshing the product photo list" in `RELEASING.md`.
 
 ## Rebuilding the app
 

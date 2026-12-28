@@ -27,8 +27,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
+from off_download import Updater
+
 # The only place the version is set. The GitHub release tag is the same with a "v" in front.
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.0.10"
 HERE = Path(__file__).resolve().parent
 # A fixed folder, so the window app and the browser version share one inventory.
 DATA = Path(os.environ["LOCALAPPDATA"]) / "SariSariInventory" if "LOCALAPPDATA" in os.environ else HERE
@@ -170,6 +172,7 @@ def download(url, limit):
 def words_and_sizes(text):
     """The words of a product name, and its sizes in one unit, so 1L and 1000 ml are the same."""
     text = "".join(c for c in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(c))
+    text = re.sub(r"\b(\d+)[ -]?in[ -]?(\d+)\b", r"\1in\2", text)  # 3-in-1 and 3 in 1 are 3in1.
     sizes = set()
     for amount, unit in SIZE.findall(text):
         amount = float(amount) * (1000 if unit == "kg" or unit[0] == "l" else 1)
@@ -191,6 +194,44 @@ def search_names(name):
     full = " ".join(re.sub(r"[^\w.'&-]+", " ", name).split())
     short = " ".join(re.sub(r"[^\w'&-]+", " ", SIZE.sub(" ", re.sub(r"\(.*?\)", " ", name.lower()))).split())
     return full, short or full
+
+
+def search_copy(path, name):
+    """Search the local copy of Open Food Facts. Returns up to 5 products with a photo, best first.
+
+    Returns None if there is no copy, or it can't be read. tools/build_off_index.py makes it.
+    """
+    words, sizes = words_and_sizes(name)
+    # Without a last "s", "Lays" finds "Lay's" and "sardines" finds "sardine".
+    stems = {word: word[:-1] if len(word) > 3 and word[-1] == "s" else word for word in words}
+    # Short words must match whole, or "me" would find "meat".
+    terms = " OR ".join(f'"{stem}"' + ("*" if len(stem) > 2 else "") for stem in stems.values())
+    try:
+        with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                "SELECT p.* FROM products_fts JOIN products p ON p.id = products_fts.rowid"
+                " WHERE products_fts MATCH ? AND p.image_url <> '' ORDER BY rank", (terms or '""',)).fetchall()
+    except sqlite3.Error:
+        return None
+    scores = []
+    for row in rows:
+        title, title_sizes = words_and_sizes(row["product_name"])
+        about = title | words_and_sizes(row["brands"])[0]
+        has = title_sizes | words_and_sizes(row["quantity"])[1]
+        matched = sum(
+            word in about or len(stem) > 2 and any(other.startswith(stem) for other in about)
+            for word, stem in stems.items())
+        # Tropicana is also by Pepsi, so the brand alone counts for less than the name.
+        in_title = not title.isdisjoint({*stems, *stems.values()})
+        if matched * 2 <= len(words):
+            continue
+        # Many products have no size, so one without is better than one with a different size.
+        fits = 1 if not sizes or not has else 2 if sizes <= has else 0
+        clear = is_clear(name, row["product_name"], row["brands"], row["quantity"])
+        scores.append(((clear, matched, in_title, fits, -len(title - words)), row))
+    scores.sort(key=lambda score: score[0], reverse=True)
+    return [row for _, row in scores[:5]]
 
 
 def name_key(name):
@@ -352,6 +393,8 @@ class Handler(BaseHTTPRequestHandler):
         path = url.path
         if path == "/api/version":
             return self.reply(200, {"version": APP_VERSION})
+        if path == "/api/off-products":
+            return self.reply(200, self.server.off_updater.status())
         if path == "/api/items":
             with self.connect() as db:
                 return self.reply(200, [dict(row) for row in db.execute(SELECT)])
@@ -387,7 +430,7 @@ class Handler(BaseHTTPRequestHandler):
     def post(self):
         action = {
             "/api/items": self.save, "/api/sales": self.sell, "/api/merge": self.merge, "/api/image": self.save_image,
-            "/api/find-image": self.find_image,
+            "/api/find-image": self.find_image, "/api/off-products": self.update_copy,
         }.get(self.path)
         if not action:
             return self.reply(404, {"error": "Not found"})
@@ -398,6 +441,11 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < length <= MAX_BODY:
             return self.reply(413, {"error": "Too much or no data."})
         action(json.loads(self.rfile.read(length)))
+
+    def update_copy(self, _):
+        """Look for a newer local copy of Open Food Facts, unless that is already going on."""
+        self.server.off_updater.start()
+        self.reply(200, self.server.off_updater.status())
 
     def save(self, items):
         """Add or update a list of items. Either all are saved or none."""
@@ -466,29 +514,43 @@ class Handler(BaseHTTPRequestHandler):
         self.drop_image(old["image_file"])
         self.reply(200, {"img": name, "src": source})
 
+    @staticmethod
+    def photos(name, products):
+        """What the page needs to show these Open Food Facts products as photos to choose from."""
+        photos = []
+        for p in map(dict, products):
+            text = {key: str(p.get(key) or "") for key in ("code", "product_name", "brands", "quantity")}
+            photo, small = (str(p.get(key) or "") for key in ("image_url", "image_small_url"))
+            if not text["code"].isdigit() or not OFF_PHOTO.fullmatch(photo):
+                continue
+            photos.append({
+                "url": photo,
+                "small": small if OFF_PHOTO.fullmatch(small) else photo,
+                "source": OFF_PRODUCT + text["code"],
+                "name": text["product_name"] or text["brands"] or "No name",
+                "about": " · ".join(filter(None, (text["brands"], text["quantity"]))),
+                "clear": is_clear(name, text["product_name"], text["brands"], text["quantity"]),
+            })
+        return photos
+
     def find_image(self, query):
-        """Find up to 5 photos on Open Food Facts for {name}. Products sold in the Philippines come first."""
+        """Find up to 5 photos for {name}, in the local copy of Open Food Facts or, without one, online.
+
+        Online, products sold in the Philippines come first.
+        """
         name = query.get("name") if isinstance(query, dict) else None
         if not isinstance(name, str) or not name.strip() or len(name) > 200:
             raise ValueError("Type a product name to search for.")
+        products = search_copy(self.server.off_products, name)
+        if products is not None:
+            return self.reply(200, {"photos": self.photos(name, products), "searches": 0})
         full, short = search_names(name)
         photos, searches = [], 0
         # Each search is only tried if the ones before found no photo.
         for terms, local in dict.fromkeys([(full, True), (short, True), (short, False)]):
             products, tries = self.server.search_off(terms, local)
             searches += tries
-            for p in products:
-                text = {key: str(p.get(key) or "") for key in ("code", "product_name", "brands", "quantity")}
-                photo = p.get("image_front_url")
-                if not text["code"].isdigit() or not isinstance(photo, str) or not OFF_PHOTO.fullmatch(photo):
-                    continue
-                photos.append({
-                    "url": photo,
-                    "source": OFF_PRODUCT + text["code"],
-                    "name": text["product_name"] or text["brands"] or "No name",
-                    "about": " · ".join(filter(None, (text["brands"], text["quantity"]))),
-                    "clear": is_clear(name, text["product_name"], text["brands"], text["quantity"]),
-                })
+            photos = self.photos(name, ({**p, "image_url": p.get("image_front_url")} for p in products))
             if photos:
                 break
         self.reply(200, {"photos": photos[:5], "searches": searches})
@@ -586,6 +648,8 @@ class Server(ThreadingHTTPServer):
         folder = Path(db_path).resolve().parent
         folder.mkdir(parents=True, exist_ok=True)
         self.images = folder / "images"
+        self.off_products = folder / "off_products.db"  # The local copy of Open Food Facts, if there is one.
+        self.off_updater = Updater(self.off_products)
         self.searches = collections.deque(maxlen=OFF_PER_MINUTE)  # When the last searches were sent.
         self.search_lock = threading.Lock()
         with closing(sqlite3.connect(self.db_path)) as db, db:

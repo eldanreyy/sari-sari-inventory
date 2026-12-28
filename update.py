@@ -10,9 +10,9 @@ import urllib.request
 from contextlib import suppress
 from pathlib import Path
 
+from off_download import LATEST
 from server import APP_VERSION
 
-LATEST = "https://api.github.com/repos/eldanreyy/sari-sari-inventory/releases/latest"
 EXE = "SariSariInventory.exe"
 # Runs after the app closes, because Windows can't replace an .exe that is running.
 # Paths come in as variables, so any letters in a folder name work. ping is used to wait a second.

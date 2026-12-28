@@ -140,13 +140,13 @@ button:disabled{opacity:.45;cursor:default}
 #ePhotoButtons[hidden]{display:none}
 #ePhotoNote{margin:8px 0;color:var(--mute)}
 #eCredit,#eCredit a{color:var(--mute)}
-#findNote,#huntNote{margin:12px 0;color:var(--mute);overflow-wrap:anywhere}
+#findNote,#huntNote,#copyNote{margin:12px 0;color:var(--mute);overflow-wrap:anywhere}
 #findList{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:14px}
 #findList button{display:flex;flex-direction:column;gap:4px;padding:8px;text-align:left;overflow-wrap:anywhere}
 #findList button:hover{border-color:var(--accent)}
 #findList img{height:120px;border-radius:4px}
 #findList small{color:var(--mute)}
-#huntBar{width:100%;accent-color:var(--accent)}
+#huntBar,#copyBar{width:100%;accent-color:var(--accent)}
 #hunt h3{font-size:15px;margin:14px 0 4px}
 #restList{max-height:40vh;overflow:auto;margin-bottom:14px}
 #restList button{flex:none}

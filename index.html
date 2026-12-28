@@ -90,9 +90,23 @@
 <h2 id="themeTitle">Light or dark</h2>
 <div id="themes" role="radiogroup" aria-labelledby="themeTitle"></div>
 </section>
+<section class="card" aria-labelledby="copyTitle">
+<h2 id="copyTitle">Product photo list</h2>
+<p class="sub">A copy of the products sold in the Philippines from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>). It makes finding images quick.</p>
+<p id="copyDate"></p>
+<progress id="copyBar" value="0" aria-label="Product photo list downloaded" hidden></progress>
+<p id="copyNote" role="status"></p>
+<button id="copyCheck" type="button">Check for a newer list</button>
+</section>
 <section class="card" aria-labelledby="versionTitle">
 <h2 id="versionTitle">Version</h2>
 <details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.0.10 <small>December 29, 2026</small></h3>
+<ul>
+<li><b>Faster image search:</b> Find image now shows matching products almost instantly, from a list of products sold in the Philippines kept on your computer. The closest name and size come first. Loading the photos still needs the internet.</li>
+<li><b>Find images for all:</b> it is much quicker, and you can close its window and keep using the app while it runs. The button shows how far it is.</li>
+<li><b>Product photo list:</b> the app downloads the list by itself and keeps it up to date. The Settings tab shows when it was last updated.</li>
+</ul>
 <h3>Version 1.0.9 <small>December 28, 2026</small></h3>
 <ul>
 <li><b>Product images:</b> each item shows its picture in the Inventory list, Add stock and Add Sale, with a bigger one in the Edit window. Items without one show a colored tile with their first letters.</li>
