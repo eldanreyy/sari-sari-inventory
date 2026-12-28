@@ -1,6 +1,12 @@
 :root{--bg:#f3f6f4;--card:#fff;--ink:#17241f;--mute:#5c6b65;--line:#d5ded9;--accent:#0b6e4f;--on:#fff;--sun:#ffe08a;--sunink:#3d2e00;--bad:#b3261e;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101714;--card:#18221e;--ink:#e8efeb;--mute:#9aaba3;--line:#2d3b35;--accent:#4cc79a;--on:#062017;--sun:#4a3b0c;--sunink:#ffe39a;--bad:#ff8a80;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#101714;--card:#18221e;--ink:#e8efeb;--mute:#9aaba3;--line:#2d3b35;--accent:#4cc79a;--on:#062017;--sun:#4a3b0c;--sunink:#ffe39a;--bad:#ff8a80;color-scheme:dark}
+/* Color palettes chosen in Settings. Each color is light-dark(light theme, dark theme). */
+:root[data-palette="blue"]{--bg:light-dark(#eef5fa,#13293d);--card:light-dark(#fff,#16324f);--ink:light-dark(#13293d,#e9f2f9);--mute:light-dark(#4d6579,#a9c2d5);--line:light-dark(#c3d7e6,#2a628f);--accent:light-dark(#2a628f,#3e92cc);--on:light-dark(#fff,#081521);--sun:light-dark(#c4e0f3,#2a628f);--sunink:light-dark(#16324f,#fff)}
+:root[data-palette="green"]{--bg:light-dark(#f0f7f1,#032616);--card:light-dark(#fff,#054a29);--ink:light-dark(#054a29,#e9f6ec);--mute:light-dark(#4a6b58,#a4cdb1);--line:light-dark(#c6dfcc,#137547);--accent:light-dark(#137547,#5bba6f);--on:light-dark(#fff,#032616);--sun:light-dark(#bfe5c7,#137547);--sunink:light-dark(#054a29,#fff)}
+:root[data-palette="purple"]{--bg:light-dark(#f5efff,#1a1730);--card:light-dark(#fff,#262145);--ink:light-dark(#2a2358,#f5efff);--mute:light-dark(#645c8c,#b9aedb);--line:light-dark(#cdc1ff,#453d73);--accent:light-dark(#7371fc,#a594f9);--on:light-dark(#0f0b38,#1a1730);--sun:light-dark(#cdc1ff,#4b41a0);--sunink:light-dark(#2a2358,#f5efff)}
+:root[data-palette="pink"]{--bg:light-dark(#fff5f2,#26151e);--card:light-dark(#fff,#36202b);--ink:light-dark(#43203a,#fdecea);--mute:light-dark(#7d5a68,#cdb2ab);--line:light-dark(#fbc2b5,#5f3a4b);--accent:light-dark(#a14a76,#f786aa);--on:light-dark(#fff,#2e0f1d);--sun:light-dark(#ffa8a9,#a14a76);--sunink:light-dark(#4a1730,#fff)}
+:root[data-palette="sand"]{--bg:light-dark(#faf6ea,#242331);--card:light-dark(#fff,#302e40);--ink:light-dark(#242331,#f6f0dc);--mute:light-dark(#6b5a4a,#bfb59c);--line:light-dark(#e3d8b4,#6b523d);--accent:light-dark(#533e2d,#b88b4a);--on:light-dark(#fff,#1a1924);--sun:light-dark(#ddca7d,#533e2d);--sunink:light-dark(#242331,#ddca7d)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Nunito Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1040px;margin:0 auto;padding:24px 16px 48px}
@@ -16,6 +22,7 @@ h1{font:700 30px/1.15 "Baloo 2",system-ui,sans-serif;margin:0}
 #tabs{display:flex;gap:4px;border-bottom:3px solid var(--accent);margin:12px 0 20px}
 #tabs button{border:0;border-radius:8px 8px 0 0;background:none;padding:10px 18px;color:var(--mute);font-weight:700}
 #tabs button[aria-current]{background:var(--accent);color:var(--on)}
+@media (max-width:480px){#tabs button{padding:10px 8px}}
 #addSale{display:block;width:100%;padding:18px;font-size:21px;border-radius:10px;margin-bottom:20px}
 #lowNote{margin:8px 0 0;color:var(--mute)}
 #lowNote:empty{display:none}
@@ -52,6 +59,16 @@ table{width:100%;border-collapse:collapse;margin-top:8px}
 th,td{text-align:right;padding:6px 0 6px 10px;border-top:1px solid var(--line)}
 th{font-size:12px;color:var(--mute);border-top:0}
 th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
+
+#palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.palette{border:2px solid var(--line);border-radius:10px;padding:10px;font-size:15px;color:var(--ink);cursor:pointer}
+.palette:has(:checked){border-color:var(--accent);font-weight:700}
+.palette input{width:auto;margin:0 8px 0 0;accent-color:var(--accent)}
+.swatch{display:flex;height:44px;border-radius:6px;overflow:hidden;margin-bottom:8px}
+.swatch i{flex:1}
+#versions h3{font-size:15px;margin:14px 0 4px}
+#versions small{color:var(--mute);font-weight:400;margin-left:6px}
+#versions ul{margin:0;padding-left:20px}
 
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(480px,calc(100vw - 32px))}
 dialog::backdrop{background:rgb(0 0 0/.5)}

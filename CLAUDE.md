@@ -6,7 +6,7 @@ A small Windows app that tracks a sari-sari store's stock, sales, costs, markups
 
 - `server.py`: local HTTP server, JSON API and SQLite storage. Runs the browser version.
 - `desktop.py`: starts the same server in a thread and shows the page in a pywebview window. This is what the `.exe` runs.
-- `index.html`, `style.css`, `app.js`: the page. All UI logic is in `app.js`. The Home, Inventory and Sales tabs are the `home`, `inventory` and `summary` sections, switched by `openTab`.
+- `index.html`, `style.css`, `app.js`: the page. All UI logic is in `app.js`. The Home, Inventory, Sales and Settings tabs are the `home`, `inventory`, `summary` and `settings` sections, switched by `openTab`.
 - `start.bat`: runs `server.py`.
 - `dist/SariSariInventory.exe`: build output, not in git. Shared through GitHub Releases.
 
@@ -38,6 +38,8 @@ There are no automated tests. Check changes in a browser.
 ## Before adding a feature
 
 - **New item field:** update `SCHEMA`, `UPSERT`, `SELECT` and `clean()` in `server.py`; the form and column headings in `index.html`; `makeRow`, `addItem`, the submit handler and `readBackup` in `app.js`; and the row grid in `style.css`. `CREATE TABLE IF NOT EXISTS` won't change existing databases, so add an `ALTER TABLE` step. Old backup files must still load.
+- **New version:** versions go 1.01, 1.02 and so on, tagged `v1.0.1`, `v1.0.2`. Update the number and the list of changes in the Settings tab in `index.html` and in `README.md`, rebuild the `.exe`, start the commit title with `Version 1.0x:`, tag it, and make a GitHub release named `Version 1.0x` with the `.exe` attached.
+- **New color palette:** add its colors to `style.css` (`:root[data-palette="..."]`, light and dark) and its name and samples to `PALETTES` in `app.js`. The choice is kept in `localStorage` as `sari-palette`, and a script in the `<head>` of `index.html` applies it. Keep text contrast at 4.5:1 or more.
 - **New page file:** add it to `PAGES` in `server.py` (only listed files are served) and to `--add-data` in the build command.
 - **Saving:** `write(id)` queues changes and `flush()` sends them and retries. If loading fails, `ready` stays false so nothing can overwrite saved items. Keep that.
 - **Sales:** the server records the sale and lowers the stock in one transaction, and ignores a repeated sale `id`. Undo works the same way in reverse. The page saves pending item changes first, because those overwrite the stock.

@@ -189,6 +189,24 @@ try{const v=localStorage.getItem('sari-sort');if(SORTS[v])$('sort').value=v}catc
 $('sort').addEventListener('change',()=>{order();try{localStorage.setItem('sari-sort',$('sort').value)}catch(e){}});
 $('list').addEventListener('focusout',()=>setTimeout(order));
 
+// Settings: color palettes. The colors here are only the samples shown; style.css has the ones the page uses.
+const PALETTES={
+  '':['Original','#0b6e4f','#4cc79a','#d5ded9','#ffe08a','#17241f'],
+  blue:['Blue','#3e92cc','#2a628f','#13293d','#16324f','#18435a'],
+  green:['Green','#5bba6f','#3fa34d','#2a9134','#137547','#054a29'],
+  purple:['Pastel Purple','#e5d9f2','#f5efff','#cdc1ff','#a594f9','#7371fc'],
+  pink:['Pastel Pink','#fbc2b5','#ffa8a9','#f786aa','#a14a76','#cdb2ab'],
+  sand:['Sand Brown','#242331','#533e2d','#a27035','#b88b4a','#ddca7d'],
+};
+$('palettes').append(...Object.entries(PALETTES).map(([key,[name,...colors]])=>{
+  const l=document.createElement('label'),s=document.createElement('span'),r=document.createElement('input');
+  l.className='palette';s.className='swatch';
+  s.append(...colors.map(c=>{const i=document.createElement('i');i.style.background=c;return i}));
+  r.type='radio';r.name='palette';r.value=key;r.checked=key===(document.documentElement.dataset.palette||'');
+  r.addEventListener('change',()=>{document.documentElement.dataset.palette=key;try{localStorage.setItem('sari-palette',key)}catch(e){}});
+  l.append(s,r,name);return l;
+}));
+
 // Add Sale window. The server records the sale and lowers the stock together.
 let picked; // Item id -> how many, and the sale's own id. Trying again reuses that id, so a sale is never counted twice.
 const localSales=()=>JSON.parse(localStorage.getItem(SALES)||'[]');

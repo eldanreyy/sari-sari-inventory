@@ -6,11 +6,12 @@
 <title>Sari-sari store inventory</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito+Sans:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.palette=localStorage.getItem('sari-palette')||''}catch(e){} // Here, so the page never flashes the wrong colors.</script>
 </head>
 <body>
 <main>
 <h1>Sari-sari store inventory</h1>
-<nav id="tabs" aria-label="Pages"><button type="button" data-tab="home" aria-current="page">Home</button><button type="button" data-tab="inventory">Inventory</button><button type="button" data-tab="summary">Sales</button></nav>
+<nav id="tabs" aria-label="Pages"><button type="button" data-tab="home" aria-current="page">Home</button><button type="button" data-tab="inventory">Inventory</button><button type="button" data-tab="summary">Sales</button><button type="button" data-tab="settings">Settings</button></nav>
 <p id="nodb" hidden>Not using the database: items here are saved only in this browser. To move them, click Download backup, open start.bat, then click Load backup on the page that opens.</p>
 <p id="status" role="status"></p>
 
@@ -71,6 +72,35 @@
 </details>
 <details id="dEach" hidden><summary>Show each sale, or undo one</summary>
 <table><thead><tr><th>Item</th><th>Time</th><th>Sold</th><th>Sales</th><th></th></tr></thead><tbody id="dSales"></tbody></table>
+</details>
+</section>
+</div>
+
+<div id="settings" hidden>
+<section class="card" aria-labelledby="paletteTitle">
+<h2 id="paletteTitle">Color theme</h2>
+<p class="sub">Choose the colors you like. Your choice is remembered.</p>
+<div id="palettes" role="radiogroup" aria-labelledby="paletteTitle"></div>
+</section>
+<section class="card" aria-labelledby="versionTitle">
+<h2 id="versionTitle">Version 1.02</h2>
+<details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 1.02 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Color themes:</b> choose from six sets of colors. Each has a light and a dark version.</li>
+<li><b>Settings tab:</b> change the color theme and see what changed in each version.</li>
+</ul>
+<h3>Version 1.01 <small>December 27, 2026</small></h3>
+<ul>
+<li><b>Add Sale:</b> record what a customer bought, and the stock goes down by itself.</li>
+<li><b>Daily sales:</b> see the sales, profit and pieces sold for any day, and undo a sale.</li>
+<li><b>Tabs:</b> Home, Inventory and Sales. Home shows today's sales and the items running low.</li>
+<li><b>Whole-peso prices:</b> selling prices are rounded up to the next peso.</li>
+</ul>
+<h3>Version 1.00 <small>December 27, 2026</small></h3>
+<ul>
+<li><b>First version:</b> keep a list of items with their stock, prices, markup and profit, and make backups.</li>
+</ul>
 </details>
 </section>
 </div>

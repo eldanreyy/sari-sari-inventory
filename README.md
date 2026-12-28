@@ -1,8 +1,10 @@
 # Sari-sari store inventory
 
-**Version 1.01**
+**Version 1.02**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
+
+Like all of my projects, this app was vibe coded with [Claude Code](https://claude.com/claude-code).
 
 ## Getting started
 
@@ -26,20 +28,35 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.01
+## What's new in 1.02
+
+- **Color themes:** choose from six sets of colors. Each has a light and a dark version.
+- **Settings tab:** change the color theme and see what changed in each version.
+
+<details>
+<summary>Older versions</summary>
+
+### 1.01
 
 - **Add Sale:** record what a customer bought, and the stock goes down by itself.
 - **Daily sales:** see the sales, profit and pieces sold for any day, and undo a sale.
 - **Tabs:** Home, Inventory and Sales. Home shows today's sales and the items running low.
 - **Whole-peso prices:** selling prices are rounded up to the next peso.
 
+### 1.00
+
+- **First version:** keep a list of items with their stock, prices, markup and profit, and make backups.
+
+</details>
+
 ## Using it
 
-The app has three tabs:
+The app has four tabs:
 
 - **Home:** the **Add Sale** button, today's sales, and the items running low (5 or fewer left).
 - **Inventory:** add, edit, search and sort items, and make backups.
 - **Sales:** the sales summary for any day, and undo.
+- **Settings:** choose the color theme, and see what changed in each version.
 
 - **Add an item:** enter its name, category, stock, original price and markup. The selling price appears as you type.
 - **Make a sale:** on **Home**, click **Add Sale**. Search for what the customer bought, set how many of each item with **+** or by typing, then click **Save sale**. Each item shows its price and stock, and the total adds up at the bottom. The stock goes down by the amounts sold. You can't sell more than you have in stock.
@@ -49,6 +66,7 @@ The app has three tabs:
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered. After an edit, the item moves to its new place once you click outside the list.
+- **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Each theme has a light and a dark version, which follows your Windows setting.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.
 
 A sale keeps the name and prices from when it was made, so editing or deleting an item later does not change past sales.
@@ -117,8 +135,8 @@ The `sales` table:
 | `start.bat` | Opens the inventory in a browser instead |
 | `server.py` | Serves the page and reads and writes the database |
 | `index.html` | Page structure and the add-item and sale forms |
-| `style.css` | Layout, phone-sized screens, and light and dark themes |
-| `app.js` | Price calculations, the item list, sales, search, sorting, saving and backups |
+| `style.css` | Layout, phone-sized screens, color themes, and light and dark versions |
+| `app.js` | Price calculations, the item list, sales, search, sorting, settings, saving and backups |
 | `icon.ico` | App icon |
 
 ## Rebuilding the app
