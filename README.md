@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.02**
+**Version 1.03**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -28,13 +28,17 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.02
+## What's new in 1.03
 
-- **Color themes:** choose from six sets of colors. Each has a light and a dark version.
-- **Settings tab:** change the color theme and see what changed in each version.
+- **Light or dark:** choose light or dark in the **Settings** tab, or keep the same as Windows.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.02
+
+- **Color themes:** choose from six sets of colors. Each has a light and a dark version.
+- **Settings tab:** change the color theme and see what changed in each version.
 
 ### 1.01
 
@@ -56,7 +60,7 @@ The app has four tabs:
 - **Home:** the **Add Sale** button, today's sales, and the items running low (5 or fewer left).
 - **Inventory:** add, edit, search and sort items, and make backups.
 - **Sales:** the sales summary for any day, and undo.
-- **Settings:** choose the color theme, and see what changed in each version.
+- **Settings:** choose the color theme and light or dark, and see what changed in each version.
 
 - **Add an item:** enter its name, category, stock, original price and markup. The selling price appears as you type.
 - **Make a sale:** on **Home**, click **Add Sale**. Search for what the customer bought, set how many of each item with **+** or by typing, then click **Save sale**. Each item shows its price and stock, and the total adds up at the bottom. The stock goes down by the amounts sold. You can't sell more than you have in stock.
@@ -66,7 +70,7 @@ The app has four tabs:
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered. After an edit, the item moves to its new place once you click outside the list.
-- **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Each theme has a light and a dark version, which follows your Windows setting.
+- **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Under **Light or dark**, choose **Light**, **Dark**, or **Same as Windows** to follow your Windows setting.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.
 
 A sale keeps the name and prices from when it was made, so editing or deleting an item later does not change past sales.

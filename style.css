@@ -60,10 +60,11 @@ th,td{text-align:right;padding:6px 0 6px 10px;border-top:1px solid var(--line)}
 th{font-size:12px;color:var(--mute);border-top:0}
 th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere}
 
-#palettes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-.palette{border:2px solid var(--line);border-radius:10px;padding:10px;font-size:15px;color:var(--ink);cursor:pointer}
-.palette:has(:checked){border-color:var(--accent);font-weight:700}
-.palette input{width:auto;margin:0 8px 0 0;accent-color:var(--accent)}
+#palettes,#themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+#themeTitle{margin:20px 0 10px}
+.choice{border:2px solid var(--line);border-radius:10px;padding:10px;font-size:15px;color:var(--ink);cursor:pointer}
+.choice:has(:checked){border-color:var(--accent);font-weight:700}
+.choice input{width:auto;margin:0 8px 0 0;accent-color:var(--accent)}
 .swatch{display:flex;height:44px;border-radius:6px;overflow:hidden;margin-bottom:8px}
 .swatch i{flex:1}
 #versions h3{font-size:15px;margin:14px 0 4px}

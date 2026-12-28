@@ -198,14 +198,21 @@ const PALETTES={
   pink:['Pastel Pink','#fbc2b5','#ffa8a9','#f786aa','#a14a76','#cdb2ab'],
   sand:['Sand Brown','#242331','#533e2d','#a27035','#b88b4a','#ddca7d'],
 };
-$('palettes').append(...Object.entries(PALETTES).map(([key,[name,...colors]])=>{
-  const l=document.createElement('label'),s=document.createElement('span'),r=document.createElement('input');
-  l.className='palette';s.className='swatch';
-  s.append(...colors.map(c=>{const i=document.createElement('i');i.style.background=c;return i}));
-  r.type='radio';r.name='palette';r.value=key;r.checked=key===(document.documentElement.dataset.palette||'');
-  r.addEventListener('change',()=>{document.documentElement.dataset.palette=key;try{localStorage.setItem('sari-palette',key)}catch(e){}});
-  l.append(s,r,name);return l;
-}));
+const THEMES={'':['Same as Windows'],light:['Light'],dark:['Dark']};
+// The choice is put on the page as data-palette or data-theme, and remembered in this browser.
+function choices(box,setting,list){
+  const page=document.documentElement.dataset;
+  $(box).append(...Object.entries(list).map(([key,[name,...colors]])=>{
+    const l=document.createElement('label'),s=document.createElement('span'),r=document.createElement('input');
+    l.className='choice';s.className='swatch';
+    s.append(...colors.map(c=>{const i=document.createElement('i');i.style.background=c;return i}));
+    r.type='radio';r.name=setting;r.value=key;r.checked=key===(page[setting]||'');
+    r.addEventListener('change',()=>{page[setting]=key;try{localStorage.setItem('sari-'+setting,key)}catch(e){}});
+    if(colors.length)l.append(s);
+    l.append(r,name);return l;
+  }));
+}
+choices('palettes','palette',PALETTES);choices('themes','theme',THEMES);
 
 // Add Sale window. The server records the sale and lowers the stock together.
 let picked; // Item id -> how many, and the sale's own id. Trying again reuses that id, so a sale is never counted twice.
