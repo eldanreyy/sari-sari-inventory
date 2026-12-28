@@ -11,7 +11,7 @@ A small Windows app that tracks a sari-sari store's stock, sales, costs, markups
 - `start.bat`: runs `server.py`.
 - `dist/SariSariInventory.exe`: build output, not in git. Shared through GitHub Releases.
 
-API: `GET /api/version`, `GET /api/items`, `POST /api/items` (a list to add or update, all or nothing), `DELETE /api/items/<id>`, `GET /api/sales?from=<ms>&to=<ms>`, `POST /api/sales` (a list of sales, all or nothing; also lowers the stock), `DELETE /api/sales/<id>` (undo; also returns the stock).
+API: `GET /api/version`, `GET /api/items`, `POST /api/items` (a list to add or update, all or nothing), `DELETE /api/items/<id>`, `GET /api/similar?name=<name>` (ids of items with a similar name, best first), `GET /api/sales?from=<ms>&to=<ms>`, `POST /api/sales` (a list of sales, all or nothing; also lowers the stock), `DELETE /api/sales/<id>` (undo; also returns the stock), `POST /api/merge` (`{keep, remove}`: moves the stock and sales of one item to another and deletes it, after copying the database).
 
 ## Run
 
@@ -44,6 +44,8 @@ There are no automated tests. Check changes in a browser.
 - **New page file:** add it to `PAGES` in `server.py` (only listed files are served) and to `--add-data` in the build command.
 - **Saving:** `write(id)` queues changes and `flush()` sends them and retries. If loading fails, `ready` stays false so nothing can overwrite saved items. Keep that.
 - **Sales:** the server records the sale and lowers the stock in one transaction, and ignores a repeated sale `id`. Undo works the same way in reverse. The page saves pending item changes first, because those overwrite the stock.
+- **Unique names:** `items.name_key` (from `name_key` in `server.py`; `nameKey` in `app.js` must match) has a unique index. `add_name_keys` adds both at startup and after a merge, only when no names repeat, so saving must also work without the column. It is empty for items saved by 1.0.4 or older, and the next start fills it. The page checks names before saving; if the server still refuses with a 409, `dropClash` goes back to the saved item so the queue isn't stuck.
+- **Database copies:** `backup` in `server.py` copies the database to `backups` beside it: before an update (`inventory-...`) and before a merge (`before-merge-...`) and before `name_key` is added (`before-name-key-...`). The last 5 of each are kept.
 - **Closing the window:** `desktop.py` reads `ready`, `useDb`, `busy` and `pending` from `app.js` to avoid losing the last change. Renaming them breaks this.
 - **No server:** opened directly as a file, the page saves to `localStorage` instead (`useDb` is false).
 - **Security:** keep the `127.0.0.1` binding, the `Host` check and the JSON content-type check.

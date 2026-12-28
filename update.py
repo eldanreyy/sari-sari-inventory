@@ -1,22 +1,19 @@
-"""Looks on GitHub for a newer version of the app, backs up the inventory and installs it."""
+"""Looks on GitHub for a newer version of the app and installs it."""
 import json
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import tempfile
-import time
 import urllib.request
-from contextlib import closing, suppress
+from contextlib import suppress
 from pathlib import Path
 
 from server import APP_VERSION
 
 LATEST = "https://api.github.com/repos/eldanreyy/sari-sari-inventory/releases/latest"
 EXE = "SariSariInventory.exe"
-KEEP_BACKUPS = 5
 # Runs after the app closes, because Windows can't replace an .exe that is running.
 # Paths come in as variables, so any letters in a folder name work. ping is used to wait a second.
 HELPER = r"""@echo off
@@ -70,25 +67,6 @@ def check():
     except Exception:
         pass  # Offline, or GitHub's answer can't be used. The next start checks again.
     return None
-
-
-def backup(db_path):
-    """Copy the database into the backups folder beside it, and keep only the newest copies."""
-    folder = Path(db_path).parent / "backups"
-    folder.mkdir(exist_ok=True)
-    copy = folder / time.strftime("inventory-%Y-%m-%d-%H%M%S.db")
-    try:
-        # SQLite's own copy is complete even if something is being saved at the same time.
-        with closing(sqlite3.connect(db_path)) as source, closing(sqlite3.connect(copy)) as target:
-            source.backup(target)
-    except BaseException:
-        copy.unlink(missing_ok=True)
-        raise
-    # The names sort by date. Other files in the folder are left alone.
-    for old in sorted(folder.glob("inventory-????-??-??-??????.db"))[:-KEEP_BACKUPS]:
-        with suppress(OSError):
-            old.unlink()
-    return copy
 
 
 def download(found):

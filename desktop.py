@@ -91,7 +91,7 @@ def offer_updates(window):
         if installing:
             return FINISH
         try:
-            update.backup(server.DATA / "inventory.db")
+            server.backup(server.DATA / "inventory.db")
         except Exception:
             return "Your inventory could not be backed up, so the update was not installed."
         try:

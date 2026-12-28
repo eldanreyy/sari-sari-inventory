@@ -1,6 +1,6 @@
 # Sari-sari store inventory
 
-**Version 1.0.4**
+**Version 1.0.5**
 
 A small Windows app for tracking a sari-sari store's stock, sales, costs, markups and profit, in Philippine pesos. Items and sales are stored in a SQLite database on your own computer.
 
@@ -12,7 +12,7 @@ Download `SariSariInventory.exe` from the [latest release](../../releases/latest
 
 The app is not signed, so Windows may show "Windows protected your PC". If you trust the source, click **More info**, then **Run anyway**.
 
-Add your first item, or click **Or try 3 sample items** to see how it works. An internet connection is only needed to load the custom fonts and to get updates.
+Add your first item with **New product** in the **Inventory** tab, or click **Or try 3 sample items** to see how it works. An internet connection is only needed to load the custom fonts and to get updates.
 
 The app uses Microsoft Edge WebView2, which comes with Windows 11 and most Windows 10 computers. If it is missing, the app shows where to download it.
 
@@ -34,15 +34,24 @@ Earlier versions saved items only in the browser. To move them into the database
 2. Click **Download backup**.
 3. Open the app, click **Load backup** and choose the downloaded file.
 
-## What's new in 1.0.4
+## What's new in 1.0.5
 
-- **Automatic updates:** when there is a new version, the app asks whether to install it, then closes and opens again as the new version.
-- **Safety copy:** your items and sales are copied before each update. The newest 5 copies are kept.
+- **Weekly sales:** the Sales tab also shows the totals for the whole week, and for each day in it.
+- **Add stock:** search for a product and type how many came in. New product appears when nothing matches.
+- **No more duplicates:** two products can't have the same name, even with different capital letters or spaces.
+- **Did you mean ...?:** before saving a new product, the app shows the ones with a similar name.
+- **Merge duplicates:** turn two entries for the same product into one, with their stock and sales together.
+- **Load backup:** products are matched by name, so loading a backup doesn't make duplicates.
 
 If you have 1.0.3 or older, download this version yourself once. Later updates are automatic.
 
 <details>
 <summary>Older versions</summary>
+
+### 1.0.4
+
+- **Automatic updates:** when there is a new version, the app asks whether to install it, then closes and opens again as the new version.
+- **Safety copy:** your items and sales are copied before each update. The newest 5 copies are kept.
 
 ### 1.0.3
 
@@ -72,18 +81,23 @@ The app has four tabs:
 
 - **Home:** the **Add Sale** button, today's sales, and the items running low (5 or fewer left).
 - **Inventory:** add, edit, search and sort items, and make backups.
-- **Sales:** the sales summary for any day, and undo.
+- **Sales:** the sales summary for any day and its week, and undo.
 - **Settings:** choose the color theme and light or dark, and see what changed in each version.
 
-- **Add an item:** enter its name, category, stock, original price and markup. The selling price appears as you type.
+- **Add stock:** in the **Inventory** tab, type part of a product's name under **Add stock**. Type how many came in next to the right product and click **Add**. They are added to the stock it already has.
+- **Add a new product:** search for it under **Add stock** first. If nothing matches, click **New product** and enter its category, stock, original price and markup. The selling price appears as you type.
 - **Make a sale:** on **Home**, click **Add Sale**. Search for what the customer bought, set how many of each item with **+** or by typing, then click **Save sale**. Each item shows its price and stock, and the total adds up at the bottom. The stock goes down by the amounts sold. You can't sell more than you have in stock.
 - **See daily sales:** the **Sales** tab shows the day's sales, profit and pieces sold. Click **Show items sold** for each item, or choose another date to see that day.
+- **See weekly sales:** under the daily sales, the **Sales** tab shows the totals for the whole week, Monday to Sunday, and for each day in it. Choose any date to see its week.
 - **Undo a sale:** in the **Sales** tab, choose the day, click **Show each sale, or undo one**, then click **Undo** and **Confirm** within 3 seconds. The sale is removed and its stock is added back. If the item has been deleted, only the sale is removed.
+- **Did you mean ...?:** before saving a new product, the app looks for similar names, such as "Coke 290 ml" and "Coke 290ml". Click **Use this one** to add stock to the product you already have, or **Add as new product** if it really is different, such as another size.
+- **One entry per product:** two items can't have the same name. Capital letters and extra spaces don't count, so "Coke 290ml" and "coke  290ML" are the same. If you use a name you already have, the app opens that product instead. If you already have duplicates, merge them first; the rule starts once none are left.
 - **Edit an item:** change any value in the list. It saves when you leave the box.
 - **Switch markup type:** choose `%` or `₱`. For an existing item, the markup is converted so the selling price stays the same.
 - **Search:** filter the list by item name or category.
 - **Sort:** order the list by date added, name or stock. Your choice is remembered. After an edit, the item moves to its new place once you click outside the list.
 - **Change the colors:** in the **Settings** tab, click a color theme. It changes right away and is remembered. Under **Light or dark**, choose **Light**, **Dark**, or **Same as Windows** to follow your Windows setting.
+- **Merge duplicates:** if the same product is listed twice, click **Merge duplicates** in the **Inventory** tab. Pick the two products, choose which one to keep, then click **Merge**. Their stock is added together, past sales move to the kept product, and the other one is deleted. The kept product keeps its own name, category and prices.
 - **Delete an item:** click **Delete**, then **Confirm** within 3 seconds. There is no undo.
 
 A sale keeps the name and prices from when it was made, so editing or deleting an item later does not change past sales.
@@ -114,9 +128,9 @@ If you open `index.html` directly, the page can't use the database. It shows a n
 ### Backups
 
 - Click **Download backup** to save all items to a file.
-- Click **Load backup** to add the items from a backup file. Items you already have are replaced with the details in the backup; other items are kept.
+- Click **Load backup** to add the items from a backup file. Items you already have, matched by name, are replaced with the details in the backup; other items are kept. If the file lists the same name twice, the two are combined and their stock is added together.
 
-Before each update, the app also copies the whole database, including sales, to `%LOCALAPPDATA%\SariSariInventory\backups`. The newest 5 copies are kept.
+Before each update, each merge and the change that makes names unique, the app also copies the whole database, including sales, to `%LOCALAPPDATA%\SariSariInventory\backups`. The newest 5 copies of each kind are kept. Copies made before a merge start with `before-merge`.
 
 Backup files contain items only, not sales. To keep the sales too, copy `inventory.db` while the inventory is closed.
 
@@ -132,6 +146,7 @@ The database can be opened with any SQLite tool. The `items` table:
 | `cost` | Original price in pesos |
 | `markup_type`, `markup` | `pct` (percent) or `php` (pesos), and the amount |
 | `created` | When it was added, in milliseconds since 1970 |
+| `name_key` | The name in lowercase without extra spaces. No two items can have the same one |
 
 The selling price and profit are calculated from these values, so they are not stored.
 

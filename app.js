@@ -9,12 +9,16 @@ const whole=n=>peso(n).replace(/\.00$/,'');
 const KEY='sari-inventory-v1',SALES='sari-sales-v1';
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const items=new Map(),rows=new Map();
+// Must match name_key in server.py.
+const nameKey=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+// The other item that already has this name, if any.
+const sameName=(name,id)=>[...items].find(([other,it])=>other!==id&&nameKey(it.name)===nameKey(name));
 const pending=new Set();
 let ready=false,useDb=true,busy=false,retry;
 
 async function api(path,options){
   const r=await fetch(path,options);
-  if(!r.ok){const e=new Error((await r.json().catch(()=>({}))).error||'Error '+r.status);e.status=r.status;throw e}
+  if(!r.ok){const reply=await r.json().catch(()=>({}));throw Object.assign(new Error(reply.error||'Error '+r.status),{status:r.status,reply})}
   return r.json();
 }
 
@@ -30,19 +34,36 @@ async function flush(){
   if(busy||!pending.size)return;
   busy=true;clearTimeout(retry);
   const ids=[...pending];pending.clear();
-  let ok=true;
+  let ok=true,clash;
   try{
+    // Deleted first, so a new item can use the name of a deleted one.
+    for(const id of ids)if(!items.has(id))await api('/api/items/'+encodeURIComponent(id),{method:'DELETE'});
     const changed=ids.filter(id=>items.has(id)).map(id=>({...items.get(id),id}));
     if(changed.length)await api('/api/items',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(changed)});
-    for(const id of ids)if(!items.has(id))await api('/api/items/'+encodeURIComponent(id),{method:'DELETE'});
     $('status').textContent='';
   }catch(e){
-    ok=false;ids.forEach(id=>pending.add(id));
-    $('status').textContent='Not saved yet: '+(e.status?e.message:'the database is not running. Open start.bat and keep this page open.')+' Trying again…';
-    retry=setTimeout(flush,3000);
+    ids.forEach(id=>pending.add(id));
+    if(e.status===409)clash=await dropClash(e).catch(()=>{});
+    ok=!!clash;
+    if(!ok)$('status').textContent='Not saved yet: '+(e.status?e.message:'the database is not running. Open start.bat and keep this page open.')+' Trying again…';
+    if(!ok)retry=setTimeout(flush,3000);
   }
   busy=false;
-  if(ok)flush();
+  if(ok)await flush();
+  if(clash){
+    const note='Not saved: '+clash.message+' Here it is.';
+    openTab('inventory');openItem(clash.reply.other,'',note);$('status').textContent=note;
+  }
+}
+// The name was taken in another window. Go back to the saved item, so the other changes can be saved.
+async function dropClash(e){
+  const {reply}=e;
+  const saved=new Map((await api('/api/items')).map(({id,...it})=>[id,it]));
+  pending.delete(reply.item);
+  if(saved.has(reply.item))items.set(reply.item,saved.get(reply.item));else items.delete(reply.item);
+  if(!items.has(reply.other)&&saved.has(reply.other))items.set(reply.other,saved.get(reply.other));
+  render();
+  return e;
 }
 addEventListener('beforeunload',e=>{if(busy||pending.size)e.preventDefault()});
 
@@ -73,7 +94,11 @@ function makeRow(id){
   for(const k of ['name','cat','qty','cost','mk']){
     f[k].addEventListener('change',()=>{
       const it={...items.get(id)};
-      if(k==='name'){if(!f[k].value.trim()){f[k].value=it.name;return}it.name=f[k].value.trim()}
+      if(k==='name'){if(!f[k].value.trim()){f[k].value=it.name;return}
+        const other=sameName(f[k].value,id);
+        if(other){f[k].value=it.name;openItem(other[0],'','Name not changed: '+other[1].name+' is already in the inventory. Here it is.');return}
+        it.name=f[k].value.trim();
+      }
       else if(k==='cat')it.cat=f[k].value.trim();
       else it[k]=k==='mk'?num(f[k].value):Math.max(0,num(f[k].value));
       items.set(id,it);write(id);render();
@@ -125,14 +150,14 @@ function render(){
     cost+=num(it.cost)*num(it.qty);total+=sell(it)*num(it.qty);
     if(it.cat)cats.add(it.cat);
   }
-  order();showLow();
+  order();showLow();findStock();
   $('sCount').textContent=items.size;$('sCost').textContent=peso(cost);$('sSell').textContent=peso(total);$('sProfit').textContent=peso(total-cost);
   $('cats').replaceChildren(...[...cats].map(c=>new Option(c)));
   const em=$('empty');
   if(!ready)return;
   em.hidden=shown>0;
   if(!items.size){
-    em.textContent='No items yet. Add your first one above. ';
+    em.textContent='No items yet. Click New product above to add your first one. ';
     const b=document.createElement('button');b.type='button';b.textContent='Or try 3 sample items';
     b.onclick=()=>{[['Coke 290ml (sample)','Drinks',24,15,'pct',20],['Lucky Me Pancit Canton (sample)','Noodles',40,14,'php',3],['Bear Brand 33g (sample)','Milk',30,11,'pct',18]].forEach(a=>addItem(...a))};
     em.append(b);
@@ -164,6 +189,54 @@ function openTab(tab){
 }
 $('tabs').addEventListener('click',e=>{if(e.target.dataset.tab)openTab(e.target.dataset.tab)});
 
+// Add stock: find a product by name and type how many came in. New product shows only if nothing matches.
+const STOCK_ROWS=8;
+function stockRow(id,it){
+  const r=document.createElement('div'),info=document.createElement('div'),name=document.createElement('b'),s=document.createElement('small');
+  name.textContent=it.name;s.textContent=num(it.qty)+' in stock · '+whole(sell(it));info.append(name,s);
+  const n=input('number','How many '+it.name+' to add'),b=document.createElement('button'),count=document.createElement('span');
+  n.min=1;n.step=1;n.inputMode='numeric';n.required=true;n.placeholder='0';
+  b.type='button';b.textContent='Add';b.setAttribute('aria-label','Add stock to '+it.name);
+  b.addEventListener('click',()=>{
+    if(!n.reportValidity())return;
+    const now=items.get(id),qty=num(now.qty)+num(n.value);
+    items.set(id,{...now,qty});write(id);
+    stockDone('Added '+num(n.value)+' to '+now.name+'. Now '+qty+' in stock.');
+  });
+  n.addEventListener('keydown',e=>{if(e.key==='Enter')b.click()});
+  r.className='pick';count.className='count';count.append(n,b);r.append(info,count);
+  return r;
+}
+function findStock(){
+  if(!ready)return;
+  const words=nameKey($('stockSearch').value).split(' ').filter(Boolean);
+  const found=words.length?[...items].filter(([,it])=>words.every(w=>nameKey(it.name).includes(w))).sort((a,b)=>byName(a[1],b[1])):[];
+  const more=found.length-STOCK_ROWS,none=!found.length&&(words.length>0||!items.size);
+  $('stockList').replaceChildren(...found.slice(0,STOCK_ROWS).map(([id,it])=>stockRow(id,it)));
+  if(words.length)$('stockNote').textContent=none?'No product matches. If it is new, add it.':more>0?more+' more. Keep typing to narrow it down.':'';
+  $('newProduct').hidden=!none||!$('newItem').hidden;
+}
+// Clear the search for the next product, and say what was saved.
+function stockDone(note){
+  $('stockSearch').value='';$('newItem').hidden=true;render();
+  $('stockNote').textContent=note;$('stockSearch').focus();
+}
+// Show one existing product in Add stock, with the amount already typed.
+function openItem(id,qty,note){
+  const it=items.get(id);if(!it)return;
+  $('newItem').hidden=$('newProduct').hidden=true;$('stockSearch').value=it.name;
+  const row=stockRow(id,it),n=row.querySelector('input');
+  n.value=qty>0?qty:'';$('stockList').replaceChildren(row);$('stockNote').textContent=note;
+  n.focus();n.scrollIntoView({block:'center'});
+}
+$('stockSearch').addEventListener('input',()=>{$('newItem').hidden=true;$('stockNote').textContent='';findStock()});
+$('stockSearch').addEventListener('keydown',e=>{if(e.key==='Enter')($('stockList').querySelector('input')||$('newProduct')).focus()});
+$('newProduct').addEventListener('click',()=>{
+  $('newItem').hidden=false;$('newProduct').hidden=true;
+  $('name').value=$('stockSearch').value.trim();preview();
+  $($('name').value?'qty':'name').focus();
+});
+
 function addItem(name,cat,qty,cost,mode,mk){
   const id=newId();
   items.set(id,{name,cat,qty,cost,mode,mk,created:Date.now()});write(id);render();
@@ -174,14 +247,45 @@ function preview(){
   $('preview').textContent='Selling price: '+whole(sell(it))+' (profit '+peso(sell(it)-it.cost)+' each)';
 }
 $('add').addEventListener('input',preview);
-$('add').addEventListener('submit',e=>{
+// Save the new product, and keep the category and markup for the next one.
+function saveNew(it){
+  addItem(it.name,it.cat,it.qty,it.cost,it.mode,it.mk);
+  $('add').reset();$('mode').value=it.mode;$('mk').value=it.mk;$('cat').value=it.cat;
+  preview();stockDone('Added '+it.name+' to your products.');
+}
+// Ids of saved items with a name like this one. Without the database, only exact matches are found.
+async function similar(name){
+  if(!useDb)return [];
+  await settle();
+  // If the check fails, the product can still be added. It is saved once the database answers.
+  return (await api('/api/similar?name='+encodeURIComponent(name)).catch(()=>[])).filter(id=>items.has(id));
+}
+let checking=false,newOne; // The product waiting for an answer to "Did you mean ...?"
+function askSimilar(ids){
+  $('similarTitle').textContent='Did you mean '+(ids.length===1?items.get(ids[0]).name:'one of these')+'?';
+  $('similarList').replaceChildren(...ids.map(id=>{
+    const it=items.get(id),r=document.createElement('div'),info=document.createElement('div'),name=document.createElement('b'),s=document.createElement('small'),b=document.createElement('button');
+    name.textContent=it.name;s.textContent=num(it.qty)+' in stock · '+whole(sell(it));info.append(name,s);
+    b.type='button';b.textContent='Use this one';b.setAttribute('aria-label','Use '+it.name);
+    b.addEventListener('click',()=>{$('similar').close();openItem(id,newOne.qty,'Nothing is saved yet. Check how many to add, then click Add.')});
+    r.className='pick';r.append(info,b);return r;
+  }));
+  $('similar').showModal();
+}
+$('similarBack').addEventListener('click',()=>$('similar').close());
+$('similarNew').addEventListener('click',()=>{$('similar').close();saveNew(newOne)});
+$('add').addEventListener('submit',async e=>{
   e.preventDefault();
   if(!ready){$('status').textContent='Still loading your items. Try again in a moment.';return}
   const name=$('name').value.trim();if(!name){$('name').focus();return}
-  addItem(name,$('cat').value.trim(),Math.max(0,num($('qty').value)),num($('cost').value),$('mode').value,num($('mk').value));
-  const mode=$('mode').value,mk=$('mk').value,cat=$('cat').value;
-  $('add').reset();$('mode').value=mode;$('mk').value=mk;$('cat').value=cat;
-  preview();$('name').focus();
+  if(checking)return;
+  const qty=Math.max(0,num($('qty').value)),other=sameName(name);
+  if(other){openItem(other[0],qty,'Not added as new: '+other[1].name+' is already in the inventory. Here it is, so you can add stock to it.');return}
+  newOne={name,cat:$('cat').value.trim(),qty,cost:num($('cost').value),mode:$('mode').value,mk:num($('mk').value)};
+  checking=true;
+  const ids=await similar(name);
+  checking=false;
+  if(ids.length)askSimilar(ids);else saveNew(newOne);
 });
 $('search').addEventListener('input',render);
 // Remember the chosen order in this browser.
@@ -217,9 +321,10 @@ choices('palettes','palette',PALETTES);choices('themes','theme',THEMES);
 // The version comes from server.py. Opened directly as a file, the page can't know it.
 if(location.protocol!=='file:')api('/api/version').then(v=>{$('versionTitle').textContent='Version '+v.version}).catch(()=>{});
 
-// desktop.py calls this when GitHub has a newer version. A sale being entered is finished first.
+// desktop.py calls this when GitHub has a newer version. A sale or merge being entered is finished first.
 function offerUpdate(version){
-  if($('sale').open){$('sale').addEventListener('close',()=>offerUpdate(version),{once:true});return}
+  const open=[$('sale'),$('merge'),$('similar')].find(d=>d.open);
+  if(open){open.addEventListener('close',()=>offerUpdate(version),{once:true});return}
   $('updateTitle').textContent='Update to v'+version+' available. Install now?';
   $('updateNote').textContent='Your items and sales are kept. If you choose Later, the app asks again the next time you open it.';
   $('update').showModal();
@@ -342,38 +447,112 @@ async function undoSale(s,button){
   render();showDay();showToday();
 }
 
-// Daily sales summary
-const today=()=>new Date().toLocaleDateString('en-CA');
-async function salesOn(day){
-  const from=new Date(day+'T00:00'),to=new Date(from);to.setDate(to.getDate()+1);
+// Merge duplicates: add one item's stock and sales to another, then delete it.
+const describe=it=>it.name+' · '+num(it.qty)+' in stock · '+whole(sell(it))+(it.cat?' · '+it.cat:'');
+let keep='',merging=false; // The id of the item to keep, empty until one is chosen.
+function mergeNote(){
+  const a=$('mergeA').value,b=$('mergeB').value,ok=a&&b&&a!==b&&keep;
+  $('mergeOk').disabled=!ok;
+  if(!ok){$('mergeNote').textContent=a&&a===b?'Choose two different products.':a&&b?'Now choose which one to keep.':'';return}
+  const kept=items.get(keep),gone=items.get(keep===a?b:a);
+  $('mergeNote').textContent='New stock: '+num(kept.qty)+' + '+num(gone.qty)+' = '+(num(kept.qty)+num(gone.qty))+'. The kept product keeps its own name, category and prices. Past sales of the other one move to it, and the other one is deleted. This cannot be undone in the app.';
+}
+function mergeChoices(){
+  const a=$('mergeA').value,b=$('mergeB').value;
+  keep='';$('mergeError').textContent='';
+  $('mergeKeep').replaceChildren(...(a&&b&&a!==b?[a,b]:[]).map(id=>{
+    const l=document.createElement('label'),r=document.createElement('input');
+    l.className='choice';r.type='radio';r.name='keep';
+    r.addEventListener('change',()=>{keep=id;mergeNote()});
+    l.append(r,'Keep '+describe(items.get(id)));return l;
+  }));
+  mergeNote();
+}
+$('openMerge').addEventListener('click',()=>{
+  if(!ready)return;
+  const list=[...items].sort((a,b)=>byName(a[1],b[1]));
+  for(const s of [$('mergeA'),$('mergeB')])s.replaceChildren(new Option('Choose a product',''),...list.map(([id,it])=>new Option(describe(it),id)));
+  mergeChoices();$('merge').showModal();
+});
+$('mergeA').addEventListener('change',mergeChoices);$('mergeB').addEventListener('change',mergeChoices);
+$('mergeCancel').addEventListener('click',()=>$('merge').close());
+$('merge').addEventListener('cancel',e=>{if(merging)e.preventDefault()});
+// Returns the stock of the kept item.
+async function saveMerge(remove){
+  if(useDb)return (await api('/api/merge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({keep,remove})})).stock;
+  localStorage.setItem(SALES,JSON.stringify(localSales().map(s=>s.item===remove?{...s,item:keep}:s)));
+  return num(items.get(keep).qty)+num(items.get(remove).qty);
+}
+$('mergeForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(merging||!keep)return;
+  const remove=keep===$('mergeA').value?$('mergeB').value:$('mergeA').value,controls=$('mergeForm').querySelectorAll('button,select,input');
+  merging=true;controls.forEach(c=>c.disabled=true);$('mergeError').textContent='';
+  let done=false;
+  if(!await settle())$('mergeError').textContent='Your last change is not saved yet. Try again in a moment.';
+  else{
+    busy=true;
+    try{
+      const qty=await saveMerge(remove);
+      items.set(keep,{...items.get(keep),qty});items.delete(remove);
+      done=true;
+    }catch(e){$('mergeError').textContent=e.status?'Not merged: '+e.message:useDb?'The database did not answer. Close and reopen the app to see if the merge was saved.':'Not merged: this browser could not save it.'}
+    busy=false;
+  }
+  merging=false;controls.forEach(c=>c.disabled=false);
+  if(!done)return;
+  if(useDb)flush();else write(keep,remove);
+  $('merge').close();render();showDay();showToday();
+});
+
+// Daily and weekly sales summaries
+const dateKey=d=>new Date(d).toLocaleDateString('en-CA');
+const today=()=>dateKey(Date.now());
+const addDays=(day,n)=>{const d=new Date(day+'T00:00');d.setDate(d.getDate()+n);return d};
+// The sales of this many days, starting with this one.
+async function salesFrom(day,days){
+  const from=addDays(day,0),to=addDays(day,days);
   return useDb?api('/api/sales?from='+from.getTime()+'&to='+to.getTime()):localSales().filter(s=>s.sold>=from&&s.sold<to);
+}
+function addUp(list){
+  const sum={qty:0,total:0,profit:0};
+  for(const s of list){sum.qty+=s.qty;sum.total+=s.qty*s.price;sum.profit+=s.qty*(s.price-s.cost)}
+  return sum;
 }
 // Show the totals of these sales in the boxes whose ids start with this letter, or dashes if they are unknown.
 function showTotals(letter,list){
-  let total=0,profit=0,qty=0;
-  for(const s of list||[]){qty+=s.qty;total+=s.qty*s.price;profit+=s.qty*(s.price-s.cost)}
+  const {qty,total,profit}=addUp(list||[]);
   $(letter+'Total').textContent=list?peso(total):'–';$(letter+'Profit').textContent=list?peso(round(profit)):'–';$(letter+'Qty').textContent=list?qty:'–';
+}
+function sumRow(name,{qty,total,profit}){
+  const tr=document.createElement('tr');
+  for(const v of [name,qty,peso(total),peso(round(profit))])tr.insertCell().textContent=v;
+  return tr;
+}
+// List each item sold, highest sales first. Hidden if there are none.
+function showItems(letter,list){
+  const byItem=new Map();
+  for(const s of list)byItem.set(s.item,[...byItem.get(s.item)||[],s]);
+  $(letter+'More').hidden=!list.length;
+  $(letter+'List').replaceChildren(...[...byItem.values()].map(sales=>({name:sales.at(-1).name,...addUp(sales)})).sort((a,b)=>b.total-a.total).map(r=>sumRow(r.name,r)));
 }
 async function showToday(){
   let list;
-  try{list=await salesOn(today())}catch(e){}
+  try{list=await salesFrom(today(),1)}catch(e){}
   showTotals('t',list);
 }
+// Show the chosen day, and the Monday to Sunday week it is in.
 async function showDay(){
   const day=$('day').value||today();$('day').value=day;
-  let list,note='';
-  try{list=await salesOn(day)}
-  catch(e){list=[];note='The sales for this day could not be read. Choose the day again to retry.'}
+  const monday=dateKey(addDays(day,-(addDays(day,0).getDay()+6)%7));
+  let week,note='';
+  try{week=await salesFrom(monday,7)}
+  catch(e){week=[];note='The sales for this day could not be read. Choose the day again to retry.'}
   if($('day').value!==day)return; // Another day was chosen while this one loaded.
-  const byItem=new Map();
-  for(const s of list){
-    const row=byItem.get(s.item)||{qty:0,total:0,profit:0};
-    row.name=s.name;byItem.set(s.item,row);
-    row.qty+=s.qty;row.total+=s.qty*s.price;row.profit+=s.qty*(s.price-s.cost);
-  }
+  const list=week.filter(s=>dateKey(s.sold)===day);
   showTotals('d',note?null:list);
   $('dNote').textContent=note||(list.length?'':'No sales on this day.');
-  $('dMore').hidden=$('dEach').hidden=!list.length;
+  $('dEach').hidden=!list.length;
   $('dSales').replaceChildren(...[...list].reverse().map(s=>{
     const tr=document.createElement('tr'),time=new Date(s.sold).toLocaleTimeString('en-PH',{hour:'numeric',minute:'2-digit'});
     for(const v of [s.name,time,s.qty,peso(s.qty*s.price)])tr.insertCell().textContent=v;
@@ -381,11 +560,16 @@ async function showDay(){
     tr.insertCell().append(undo);
     return tr;
   }));
-  $('dList').replaceChildren(...[...byItem.values()].sort((a,b)=>b.total-a.total).map(r=>{
-    const tr=document.createElement('tr');
-    for(const v of [r.name,r.qty,peso(r.total),peso(round(r.profit))])tr.insertCell().textContent=v;
-    return tr;
+  showItems('d',list);
+  const show=(n,weekday)=>addDays(monday,n).toLocaleDateString('en-PH',{weekday,month:'short',day:'numeric'});
+  $('wRange').textContent=show(0)+' to '+show(6);
+  showTotals('w',note?null:week);
+  $('wTable').hidden=!!note;
+  $('wDays').replaceChildren(...[0,1,2,3,4,5,6].map(n=>{
+    const key=dateKey(addDays(monday,n));
+    return sumRow(show(n,'short'),addUp(week.filter(s=>dateKey(s.sold)===key)));
   }));
+  showItems('w',week);
 }
 $('day').addEventListener('change',showDay);
 
@@ -404,15 +588,30 @@ function readBackup(text){
     return [id.trim(),{name,cat:String(i.cat??'').trim(),qty:Math.max(0,num(i.qty)),cost:Math.max(0,num(i.cost)),mode:i.mode==='php'?'php':'pct',mk:num(i.mk),created:Math.trunc(num(i.created))}];
   });
 }
+// Match backup items to the ones here by name, so loading a backup never makes a duplicate.
+function matchNames(list){
+  const ids=new Map([...items].map(([id,it])=>[nameKey(it.name),id]));
+  if(ids.size<items.size)return new Map(list); // There are duplicates to merge first, so match by id only.
+  const byKey=new Map();
+  for(const [id,it] of list){
+    const k=nameKey(it.name),first=byKey.get(k);
+    if(first)first[1].qty+=it.qty;else byKey.set(k,[id,it]);
+  }
+  const out=new Map();
+  for(const [k,[,it]] of byKey)if(ids.has(k))out.set(ids.get(k),it);
+  for(const [k,[id,it]] of byKey)if(!ids.has(k))out.set(out.has(id)?newId():id,it);
+  return out;
+}
 $('import').addEventListener('click',()=>{if(ready)$('file').click()});
 $('file').addEventListener('change',async()=>{
   const file=$('file').files[0];if(!file)return;
-  let list;
-  try{list=readBackup(await file.text())}
+  let list,read;
+  try{read=readBackup(await file.text());list=[...matchNames(read)]}
   catch(e){$('status').textContent='That file is not a valid backup. Nothing was changed.';return}
   finally{$('file').value=''}
   const same=list.filter(([id])=>items.has(id)).length;
-  if(!confirm('Load '+list.length+' item(s)?'+(same?' This replaces the current details of '+same+' item(s) you already have.':'')))return;
+  const combined=read.length-list.length;
+  if(!confirm('Load '+list.length+' item(s)?'+(combined?' '+combined+' more with a repeated name will be combined, adding their stock together.':'')+(same?' This replaces the current details of '+same+' item(s) you already have.':'')))return;
   for(const [id,it] of list)items.set(id,it);
   write(...list.map(([id])=>id));render();
 });

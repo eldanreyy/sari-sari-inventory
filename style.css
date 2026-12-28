@@ -43,6 +43,11 @@ label{display:block;font-size:12px;color:var(--mute);min-width:0}
 .mk{display:flex}
 .mk select{width:64px;flex:none;border-radius:6px 0 0 6px;border-right:0;background:var(--sun);color:var(--sunink);font-weight:700}
 .mk input{border-radius:0 6px 6px 0}
+#stockSearch{margin-top:10px}
+#stockNote{margin:10px 0 0;color:var(--mute)}
+#stockNote:empty{display:none}
+#newProduct{margin-top:10px}
+#stockList .count button{width:58px}
 #preview{margin:6px 0 20px;color:var(--mute)}
 @media (max-width:760px){form{grid-template-columns:1fr 1fr}form .wide{grid-column:1/-1}}
 
@@ -51,6 +56,7 @@ h2{font:700 20px/1.2 "Baloo 2",system-ui,sans-serif;margin:0;overflow-wrap:anywh
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 .bar input{width:auto}
 .card .stats{border:0;padding:0;margin:8px 0 0}
+#wRange{color:var(--mute)}
 #dNote{margin:8px 0 0;color:var(--mute)}
 #dNote:empty{display:none}
 .card details{margin-top:10px}
@@ -73,7 +79,7 @@ th:first-child,td:first-child{text-align:left;padding-left:0;overflow-wrap:anywh
 
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(480px,calc(100vw - 32px))}
 dialog::backdrop{background:rgb(0 0 0/.5)}
-#saleForm{display:block;border:0;padding:0}
+#saleForm,#mergeForm{display:block;border:0;padding:0}
 .find{display:flex;gap:8px;margin:12px 0}
 #saleList{height:min(340px,42vh);overflow:auto;border-block:1px solid var(--line)}
 .pick{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 6px;border-bottom:1px solid var(--line)}
@@ -85,9 +91,12 @@ dialog::backdrop{background:rgb(0 0 0/.5)}
 .count button{width:38px;padding:8px 0;font-weight:700;color:var(--ink)}
 .count input{width:58px;text-align:center;color:var(--ink)}
 #saleTotal{margin:12px 0;font-size:21px;font-weight:700}
-#saleError{margin:0 0 12px;color:var(--bad)}
-#saleError:empty{display:none}
-#updateNote{margin:12px 0;color:var(--mute)}
+#saleError,#mergeError{margin:0 0 12px;color:var(--bad)}
+#saleError:empty,#mergeError:empty{display:none}
+#similarList{margin-bottom:14px}
+#similarList button{flex:none}
+#mergeForm label{margin-bottom:10px}
+#updateNote,#mergeNote{margin:12px 0;color:var(--mute)}
 .buttons{display:flex;gap:10px;justify-content:flex-end}
 button:disabled{opacity:.45;cursor:default}
 
