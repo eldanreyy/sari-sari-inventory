@@ -1,6 +1,6 @@
 // Drives Microsoft Edge without a window, for app.test.js. Each device has its own storage, like a separate computer.
 import {spawn} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -33,9 +33,13 @@ export async function openEdge() {
     socket.send(JSON.stringify({id: count, method, params, sessionId}));
   });
 
+  const downloads = join(folder, 'downloads'); // Not the Downloads folder of whoever runs the tests.
+  mkdirSync(downloads);
+
   async function device(url, width = 1100, android = false, sameAs) {
     // Another tab of the same device if sameAs is given.
     const browserContextId = sameAs?.context || (await send('Target.createBrowserContext')).browserContextId;
+    if (!sameAs) await send('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: downloads, browserContextId});
     const {targetId} = await send('Target.createTarget', {url: 'about:blank', browserContextId});
     const {sessionId} = await send('Target.attachToTarget', {targetId, flatten: true});
     const tell = (method, params) => send(method, params, sessionId), problems = [];
@@ -85,7 +89,7 @@ export async function openEdge() {
     await page.open(url);
     return page;
   }
-  return {device, async close() {
+  return {device, downloads, async close() {
     const ended = new Promise(done => edge.once('exit', done));
     await send('Browser.close').catch(() => {});
     await ended;

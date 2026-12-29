@@ -3,7 +3,7 @@
 import {after, before, test} from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -351,6 +351,8 @@ test('a product can be renamed and given its old name back', async () => {
 test('a backup has the products and the sales, and brings back what is missing, once', async () => {
   await pc.run(() => {window.files = []; const make = URL.createObjectURL; URL.createObjectURL = blob => {window.files.push(blob); return make(blob)}; $('export').click()});
   const text = await until(() => pc.run(async () => window.files[0]?.text()), 'the file');
+  // Saved in the temporary folder of the tests, not in the Downloads folder of whoever runs them.
+  await until(() => readdirSync(edge.downloads).some(f => /^sari-sari-backup-.*\.json$/.test(f) && readFileSync(join(edge.downloads, f), 'utf8') === text), 'the saved file');
   const backup = JSON.parse(text), sales = await saved('sales'), kept = [...sales].filter(([, s]) => !s.undone);
   assert.equal(backup.sales.length, kept.length);
   assert.equal(backup.items.length, [...(await saved('products')).values()].filter(p => !p.deleted).length);
