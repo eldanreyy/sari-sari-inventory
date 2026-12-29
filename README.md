@@ -6,6 +6,26 @@ A small Windows app for tracking a sari-sari store's stock, sales, costs, markup
 
 Like all of my projects, this app was vibe coded with [Claude Code](https://claude.com/claude-code).
 
+There are two versions:
+
+| | Windows app | Web app |
+| --- | --- | --- |
+| Version | 1.0.11 | 2.0.0 |
+| Works on | One Windows computer | Windows computers and Android phones, kept in sync |
+| Data is kept | On your own computer | Online in Firebase, with a copy on each device |
+| Get it | [Latest release](../../releases/latest) | <https://ssis-60edf.web.app> |
+
+The rest of this page is about the Windows app, except the next section.
+
+## Web app
+
+Sign in with a Google account at <https://ssis-60edf.web.app>, and install it from Edge or Chrome to open it like any other app. Devices that use the same account show the same store. It also works without internet and sends the changes later.
+
+- **Who can use it:** only people the owner has allowed can create a store. Each Google account has its own store, which other users can't see. The person who runs the Firebase project can.
+- **Moving from the Windows app:** products, sales and pictures can be imported once, into an empty store. After that, use only the web app, because the two don't share changes.
+
+See [web/SETUP.md](web/SETUP.md) for installing it, moving your inventory and deploying it.
+
 ## Getting started
 
 Download `SariSariInventory.exe` from the [latest release](../../releases/latest) and double-click it. The inventory opens in its own window. Nothing else has to be installed, and this one file can be shared by itself.
@@ -219,6 +239,7 @@ The `sales` table:
 | `app.js` | Price calculations, the item list, sales, search, sorting, settings, saving and backups |
 | `icon.ico` | App icon |
 | `RELEASING.md` | Steps for releasing a new version |
+| `web/` | The web app. See `web/SETUP.md` |
 
 ## Refreshing the product photo list
 
