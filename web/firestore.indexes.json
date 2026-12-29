@@ -1,0 +1,16 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "sales",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "undone", "order": "ASCENDING" },
+        { "fieldPath": "sold_at", "order": "ASCENDING" },
+        { "fieldPath": "profit", "order": "ASCENDING" },
+        { "fieldPath": "qty", "order": "ASCENDING" },
+        { "fieldPath": "total", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<meta name="theme-color" content="#0b6e4f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&family=Nunito+Sans:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>try{const d=document.documentElement.dataset;d.palette=localStorage.getItem('sari-palette')||'';d.theme=localStorage.getItem('sari-theme')||''}catch(e){} // Here, so the page never flashes the wrong colors.</script>
+</head>
+<body>
+<main>
+<h1 id="storeTitle">Sari-sari store inventory</h1>
+<section id="welcome" class="card" aria-labelledby="welcomeTitle">
+<h2 id="welcomeTitle">Loading…</h2>
+<p id="welcomeText" class="sub"></p>
+<label id="newStoreBox" hidden>Store name<input id="newStore" maxlength="60" autocomplete="off" placeholder="e.g. Aling Nena's Store"></label>
+<div class="buttons"><button id="welcomeOut" type="button" hidden>Use another account</button><button id="welcomeGo" class="primary" type="button" hidden></button></div>
+</section>
+<nav id="tabs" aria-label="Pages" hidden><button type="button" data-tab="home" aria-current="page">Home</button><button type="button" data-tab="inventory">Inventory</button><button type="button" data-tab="summary">Sales</button><button type="button" data-tab="settings">Settings</button></nav>
+<p id="fresh" class="notice" role="status" hidden>A new version of the app is ready. <button id="freshGo" type="button">Update now</button></p>
+<p id="sync" class="notice" role="status" hidden>No internet. Your changes are saved on this device and will be sent later.</p>
+<p id="status" role="status"></p>
+
+<div id="home" hidden>
+<button id="addSale" class="primary" type="button">Add Sale</button>
+<section class="card" aria-labelledby="todayTitle">
+<h2 id="todayTitle">Today</h2>
+<div class="stats">
+<div><b id="tTotal">₱0.00</b><span>Sales</span></div>
+<div><b id="tProfit">₱0.00</b><span>Profit</span></div>
+<div><b id="tQty">0</b><span>Pieces sold</span></div>
+</div>
+</section>
+<section class="card" aria-labelledby="lowTitle">
+<h2 id="lowTitle">Running low</h2>
+<p id="lowNote">Loading your items…</p>
+<ul id="low"></ul>
+</section>
+</div>
+
+<div id="inventory" hidden>
+<p class="sub">Prices in Philippine pesos. To change an item, click Edit next to it.</p>
+<div class="stats">
+<div><b id="sCount">0</b><span>Items</span></div>
+<div><b id="sCost">₱0.00</b><span>Stock value at original price</span></div>
+<div><b id="sSell">₱0.00</b><span>Stock value at selling price</span></div>
+<div><b id="sProfit">₱0.00</b><span>Profit if all sold</span></div>
+</div>
+
+<section class="card" aria-labelledby="stockTitle">
+<h2 id="stockTitle">Add stock</h2>
+<input id="stockSearch" type="search" maxlength="80" placeholder="Which product came in?" aria-label="Search for a product to add stock to">
+<div id="stockList"></div>
+<p id="stockNote" role="status"></p>
+<button id="newProduct" class="primary" type="button" hidden>New product</button>
+</section>
+<div id="newItem" hidden>
+<form id="add">
+<div id="nameBox" class="wide">
+<label>Item name<input id="name" required maxlength="80" autocomplete="off" placeholder="e.g. Coke 290ml"></label>
+<div id="suggest" role="group" aria-label="Suggestions" hidden></div>
+</div>
+<label>Category<input id="cat" maxlength="40" list="cats" placeholder="e.g. Drinks"></label>
+<label>Stock<input id="qty" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></label>
+<label>Original price ₱<input id="cost" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+<label>Markup<span class="mk"><select id="mode" aria-label="Markup type"><option value="pct">%</option><option value="php">₱</option></select><input id="mk" type="number" step="0.01" inputmode="decimal" aria-label="Markup amount" value="20" required></span></label>
+<button class="primary wide" type="submit">Add item</button>
+</form>
+<datalist id="cats"></datalist>
+<div id="newPhoto" hidden></div>
+<p id="catHint" role="status"></p>
+<p id="priceHint" role="status"></p>
+<p id="preview" role="status"></p>
+</div>
+
+<div class="tools"><input id="search" type="search" placeholder="Search item or category" aria-label="Search item or category"><select id="sort" aria-label="Sort items"><option value="added">Sort: Date added</option><option value="name">Sort: Name A to Z</option><option value="name-desc">Sort: Name Z to A</option><option value="stock">Sort: Stock, lowest first</option><option value="stock-desc">Sort: Stock, highest first</option></select><button id="export" type="button">Download backup</button><button id="import" type="button">Load backup</button><button id="openMerge" type="button">Merge duplicates</button><button id="openHunt" type="button">Find images for all</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<div class="head"><span>Item</span><span>Category</span><span>Stock</span><span>Original ₱</span><span>Markup</span><span>Selling price</span><span></span></div>
+<div id="list"></div>
+<div id="empty" class="empty">Loading your items…</div>
+</div>
+
+<div id="summary" hidden>
+<div class="bar">
+<div id="views" role="group" aria-label="Group sales by"><button type="button" data-view="day" aria-pressed="true">Daily</button><button type="button" data-view="week" aria-pressed="false">Weekly</button><button type="button" data-view="month" aria-pressed="false">Monthly</button></div>
+<div id="pages"><button id="older" type="button" aria-label="Older sales">‹</button><h2 id="pageTitle" aria-live="polite"></h2><button id="newer" type="button" aria-label="Newer sales">›</button></div>
+</div>
+<p id="salesNote" role="status">Loading sales…</p>
+<div id="gallery"></div>
+</div>
+
+<div id="settings" hidden>
+<section class="card" aria-labelledby="storeNameTitle">
+<h2 id="storeNameTitle">Store name</h2>
+<p class="sub">Shown at the top of the app, on all your devices.</p>
+<div class="find"><input id="storeName" maxlength="60" autocomplete="off" placeholder="e.g. Aling Nena's Store" aria-labelledby="storeNameTitle" disabled><button id="storeEdit" type="button">Edit</button><button id="storeCancel" type="button" hidden>Cancel</button><button id="storeSave" class="primary" type="button" hidden>Save</button></div>
+<p id="storeNote" role="status"></p>
+</section>
+<section class="card" aria-labelledby="accountTitle">
+<h2 id="accountTitle">Account</h2>
+<p id="account" class="sub"></p>
+<button id="signOut" type="button">Sign out</button>
+</section>
+<section class="card" aria-labelledby="importTitle">
+<h2 id="importTitle">Import from the older app</h2>
+<p class="sub">Brings your products, stock, pictures and sales from the older app on your computer into this store. This works once, in an empty store.</p>
+<table id="importTable" hidden><thead><tr><th></th><th>Older app</th><th>This store</th></tr></thead><tbody id="importRows"></tbody></table>
+<p id="importSame"></p>
+<p id="importNote" role="status"></p>
+<div class="buttons"><button id="importPick" type="button" hidden>Choose file</button><button id="importGo" class="primary" type="button" hidden>Import</button></div>
+<input id="importFile" type="file" accept=".json,application/json" hidden>
+</section>
+<section class="card" aria-labelledby="paletteTitle">
+<h2 id="paletteTitle">Color theme</h2>
+<p class="sub">Choose the colors you like. Your choice is remembered on this device.</p>
+<div id="palettes" role="radiogroup" aria-labelledby="paletteTitle"></div>
+<h2 id="themeTitle">Light or dark</h2>
+<div id="themes" role="radiogroup" aria-labelledby="themeTitle"></div>
+</section>
+<section class="card" aria-labelledby="copyTitle">
+<h2 id="copyTitle">Product photo list</h2>
+<p class="sub">The products sold in the Philippines from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>). It makes finding images quick, and is updated with the app.</p>
+<p id="copyDate"></p>
+</section>
+<section class="card" aria-labelledby="versionTitle">
+<h2 id="versionTitle">Version 2.0.0</h2>
+<details id="versions"><summary>Show what changed in each version</summary>
+<h3>Version 2.0.0 <small>December 29, 2026</small></h3>
+<ul>
+<li><b>On all your devices:</b> sign in with the same Google account on your computers and phone, and a change on one shows on the others right away.</li>
+<li><b>Works without internet:</b> open the app and keep selling, and your changes are sent when the internet is back.</li>
+<li><b>Your own store:</b> each Google account has its own products, stock and sales. Nobody else can see them.</li>
+</ul>
+<h3>Version 1.0.11 <small>December 29, 2026</small></h3>
+<ul>
+<li><b>Suggestions for new products:</b> as you type a name, the app shows products you already have and matching ones from Open Food Facts. Click one to add stock to it, or to fill in the name, size and photo.</li>
+<li><b>Suggested category:</b> the app picks the category of your similar products. You can change it.</li>
+<li><b>Price hint:</b> see what similar items of the same size sell for in your store. The app never fills in the price for you.</li>
+</ul>
+<h3>Version 1.0.10 <small>December 29, 2026</small></h3>
+<ul>
+<li><b>Faster image search:</b> Find image now shows matching products almost instantly, from a list of products sold in the Philippines kept on your computer. The closest name and size come first. Loading the photos still needs the internet.</li>
+<li><b>Find images for all:</b> it is much quicker, and you can close its window and keep using the app while it runs. The button shows how far it is.</li>
+<li><b>Product photo list:</b> the app downloads the list by itself and keeps it up to date. The Settings tab shows when it was last updated.</li>
+</ul>
+<h3>Version 1.0.9 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Product images:</b> each item shows its picture in the Inventory list, Add stock and Add Sale, with a bigger one in the Edit window. Items without one show a colored tile with their first letters.</li>
+<li><b>Add image:</b> click Edit next to an item to choose a picture on your computer, or to replace the one it has.</li>
+<li><b>Find image:</b> search Open Food Facts for photos of the product and click the right one. This needs the internet.</li>
+<li><b>Find images for all:</b> search for every item without an image, one at a time. Clear matches are saved, and the rest are listed so you can choose.</li>
+</ul>
+<h3>Version 1.0.8 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Store name:</b> click Edit in the Settings tab and type your own store's name to show it at the top of the app.</li>
+<li><b>Shorter window title:</b> the window is now called SSI.</li>
+</ul>
+<h3>Version 1.0.7 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Sales gallery:</b> the Sales tab shows a card with the sales, profit and pieces sold for each day, week or month. Choose Daily, Weekly or Monthly at the top.</li>
+<li><b>Monthly sales:</b> see the totals for each month of the year.</li>
+<li><b>Sales details:</b> click a card to see each item sold. For a day, you can also undo a sale.</li>
+</ul>
+<h3>Version 1.0.6 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Edit button:</b> each item in the Inventory tab has an Edit button next to Delete. It opens a window to change the name, category, stock, original price and markup.</li>
+<li><b>No accidental changes:</b> the list can't be typed in anymore, and nothing changes until you click Save.</li>
+</ul>
+<h3>Version 1.0.5 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Weekly sales:</b> the Sales tab also shows the totals for the whole week, and for each day in it.</li>
+<li><b>Add stock:</b> search for a product and type how many came in. New product appears when nothing matches.</li>
+<li><b>No more duplicates:</b> two products can't have the same name, even with different capital letters or spaces.</li>
+<li><b>Did you mean ...?:</b> before saving a new product, the app shows the ones with a similar name.</li>
+<li><b>Merge duplicates:</b> turn two entries for the same product into one, with their stock and sales together.</li>
+<li><b>Load backup:</b> products are matched by name, so loading a backup doesn't make duplicates.</li>
+</ul>
+<h3>Version 1.0.4 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Automatic updates:</b> when there is a new version, the app asks whether to install it, then closes and opens again as the new version.</li>
+<li><b>Safety copy:</b> your items and sales are copied before each update. The newest 5 copies are kept.</li>
+</ul>
+<h3>Version 1.0.3 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Light or dark:</b> choose light or dark in the Settings tab, or keep the same as Windows.</li>
+</ul>
+<h3>Version 1.0.2 <small>December 28, 2026</small></h3>
+<ul>
+<li><b>Color themes:</b> choose from six sets of colors. Each has a light and a dark version.</li>
+<li><b>Settings tab:</b> change the color theme and see what changed in each version.</li>
+</ul>
+<h3>Version 1.0.1 <small>December 27, 2026</small></h3>
+<ul>
+<li><b>Add Sale:</b> record what a customer bought, and the stock goes down by itself.</li>
+<li><b>Daily sales:</b> see the sales, profit and pieces sold for any day, and undo a sale.</li>
+<li><b>Tabs:</b> Home, Inventory and Sales. Home shows today's sales and the items running low.</li>
+<li><b>Whole-peso prices:</b> selling prices are rounded up to the next peso.</li>
+</ul>
+<h3>Version 1.0.0 <small>December 27, 2026</small></h3>
+<ul>
+<li><b>First version:</b> keep a list of items with their stock, prices, markup and profit, and make backups.</li>
+</ul>
+</details>
+</section>
+</div>
+</main>
+<dialog id="sale" aria-labelledby="saleTitle">
+<form id="saleForm">
+<h2 id="saleTitle">Add sale</h2>
+<div class="find"><input id="saleSearch" type="search" placeholder="What did the customer buy?" aria-label="Search item or category"><button id="saleFind" type="button">Search</button></div>
+<div id="saleList"></div>
+<p id="saleTotal"></p>
+<p id="saleError" role="alert"></p>
+<div class="buttons"><button id="saleCancel" type="button">Cancel</button><button id="saleOk" class="primary" type="submit">Save sale</button></div>
+</form>
+</dialog>
+<dialog id="edit" aria-labelledby="editTitle">
+<form id="editForm">
+<h2 id="editTitle" class="wide">Edit item</h2>
+<div class="photo wide">
+<div id="ePic"></div>
+<div>
+<div id="ePhotoButtons"><button id="ePickFile" type="button">Add image</button><button id="eFind" type="button">Find image</button></div>
+<p id="ePhotoNote" role="status"></p>
+<small id="eCredit"><a id="eSource" target="_blank" rel="noopener">Image: Open Food Facts</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>)</small>
+</div>
+</div>
+<label class="wide">Item name<input id="eName" required maxlength="80" autofocus></label>
+<label>Category<input id="eCat" maxlength="40" list="cats"></label>
+<label>Stock<input id="eQty" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>Original price ₱<input id="eCost" type="number" min="0" step="any" inputmode="decimal" required></label>
+<label>Markup<span class="mk"><select id="eMode" aria-label="Markup type"><option value="pct">%</option><option value="php">₱</option></select><input id="eMk" type="number" step="any" inputmode="decimal" aria-label="Markup amount" required></span></label>
+<p id="editPreview" class="wide" role="status"></p>
+<p id="editError" class="wide" role="alert"></p>
+<div class="buttons wide"><button id="editCancel" type="button">Cancel</button><button class="primary" type="submit">Save</button></div>
+</form>
+</dialog>
+<input id="photoFile" type="file" accept="image/*" hidden>
+<dialog id="find" aria-labelledby="findTitle">
+<h2 id="findTitle"></h2>
+<p id="findNote" role="status"></p>
+<div id="findList"></div>
+<div class="buttons"><button id="findClose" type="button">Cancel</button></div>
+</dialog>
+<dialog id="hunt" aria-labelledby="huntTitle">
+<h2 id="huntTitle">Find images for all</h2>
+<p id="huntNote" role="status"></p>
+<progress id="huntBar" value="0" aria-label="Products checked" hidden></progress>
+<h3 id="restTitle" hidden>Choose these yourself</h3>
+<div id="restList"></div>
+<div class="buttons"><button id="huntClose" type="button">Close</button><button id="huntStop" type="button" hidden>Stop</button><button id="huntStart" class="primary" type="button">Start</button></div>
+</dialog>
+<dialog id="period" aria-labelledby="periodTitle">
+<h2 id="periodTitle"></h2>
+<div class="stats">
+<div><b id="pTotal">₱0.00</b><span>Sales</span></div>
+<div><b id="pProfit">₱0.00</b><span>Profit</span></div>
+<div><b id="pQty">0</b><span>Pieces sold</span></div>
+</div>
+<p id="pNote" role="status"></p>
+<details id="pMore" open><summary>Items sold</summary>
+<table><thead><tr><th>Item</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="pList"></tbody></table>
+</details>
+<details id="pEach"><summary>Show each sale, or undo one</summary>
+<table><thead><tr><th>Item</th><th>Time</th><th>Sold</th><th>Sales</th><th></th></tr></thead><tbody id="pSales"></tbody></table>
+</details>
+<details id="pByDay"><summary>Show each day</summary>
+<table><thead><tr><th>Day</th><th>Sold</th><th>Sales</th><th>Profit</th></tr></thead><tbody id="pDays"></tbody></table>
+</details>
+<div class="buttons"><button id="periodClose" type="button">Close</button></div>
+</dialog>
+<dialog id="similar" aria-labelledby="similarTitle">
+<h2 id="similarTitle"></h2>
+<p class="sub">You already have something like this. Choose it to add stock to it instead.</p>
+<div id="similarList"></div>
+<div class="buttons"><button id="similarBack" type="button">Go back</button><button id="similarNew" type="button">Add as new product</button></div>
+</dialog>
+<dialog id="merge" aria-labelledby="mergeTitle">
+<form id="mergeForm">
+<h2 id="mergeTitle">Merge duplicates</h2>
+<p class="sub">Turn two entries for the same product into one.</p>
+<label>First product<select id="mergeA"></select></label>
+<label>Second product<select id="mergeB"></select></label>
+<div id="mergeKeep" role="radiogroup" aria-label="Which one to keep"></div>
+<p id="mergeNote" role="status"></p>
+<p id="mergeError" role="alert"></p>
+<div class="buttons"><button id="mergeCancel" type="button">Cancel</button><button id="mergeOk" class="primary" type="submit">Merge</button></div>
+</form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

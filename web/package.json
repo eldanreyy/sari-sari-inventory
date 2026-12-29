@@ -1,0 +1,14 @@
+{
+  "name": "sarisari-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/stamp.js && firebase emulators:exec --export-on-exit --import=.emulator-data --project demo-sarisari \"node tools/practice.js\"",
+    "test": "node tools/stamp.js && firebase emulators:exec --project demo-sarisari \"node --test tests/*.test.js\" && python -B -m unittest discover tests",
+    "deploy": "npm test && firebase deploy --only firestore,hosting",
+    "sdk": "node tools/copy-sdk.js"
+  },
+  "devDependencies": {
+    "firebase": "^13.5.1"
+  }
+}
