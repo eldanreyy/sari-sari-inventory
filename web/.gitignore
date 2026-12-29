@@ -1,0 +1,7 @@
+node_modules/
+.firebase/
+*.log
+# Exported inventory, never to be committed
+*export*.json
+.emulator-data/
+firebase-export-*/

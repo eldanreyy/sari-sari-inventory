@@ -1,0 +1,109 @@
+rules_version = '2';
+
+// Who may read and write the store. Tests: npm test
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    // Every record says who made it, and when it reached the server.
+    function signed(data) {
+      return data.uid == request.auth.uid && data.email == myEmail() && data.at == request.time;
+    }
+    function isText(value, longest) {
+      return value is string && value.size() <= longest;
+    }
+    function isName(value) {
+      return isText(value, 200) && value.size() > 0;
+    }
+
+    // The people who may have a store: one document for each email address, or one named everyone.
+    // Without this, anyone who finds the app could use up the free quota. Only changed in the Firebase console.
+    match /allowed/{email} {
+      allow get: if verified() && email in [myEmail(), 'everyone'];
+    }
+    function isAllowed() {
+      return exists(/databases/$(database)/documents/allowed/$(myEmail()))
+        || exists(/databases/$(database)/documents/allowed/everyone);
+    }
+
+    // Each account has one store, with the account's uid as its id. Nobody else can see it.
+    match /stores/{store} {
+      function mine() {
+        return verified() && request.auth.uid == store;
+      }
+      function canEdit() {
+        return mine() && exists(/databases/$(database)/documents/stores/$(store));
+      }
+      function validStore() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['name', 'email', 'imported_at']) && isText(data.name, 60) && data.email == myEmail();
+      }
+      allow get: if mine();
+      allow create: if mine() && isAllowed() && validStore();
+      // The old inventory is imported once, so imported_at never changes again.
+      allow update: if mine() && validStore()
+        && (!('imported_at' in resource.data) || request.resource.data.get('imported_at', null) == resource.data.imported_at);
+
+      match /products/{product} {
+        function validProduct() {
+          let data = request.resource.data;
+          let fields = ['name', 'name_key', 'size', 'category', 'stock', 'cost', 'markup_type', 'markup', 'price',
+            'created', 'deleted', 'moved_to'];
+          // The image may be missing. A product added without one must not wipe the image it got on another device.
+          return data.keys().hasAll(fields) && data.keys().hasOnly(fields.concat(['image', 'image_source']))
+            && isName(data.name) && isText(data.category, 100)
+            // The id comes from the name and size, so the same product can't be there twice.
+            && data.name_key is string && data.size is string
+            && product == data.name_key + '_' + data.size && product != '_'
+            // Stock may be below zero: two devices can sell the last piece while offline.
+            && data.stock is number && data.cost is number && data.cost >= 0
+            && data.markup_type in ['pct', 'php'] && data.markup is number && data.price is number
+            && data.get('image', '') is string && data.get('image', '').size() < 50 * 1024
+            && data.get('image_source', '') is string && data.get('image_source', '').matches('(https://world[.]openfoodfacts[.]org/product/.*)?')
+            && data.created is timestamp && data.deleted is bool && data.moved_to is string;
+        }
+        allow read: if mine();
+        allow create, update: if canEdit() && validProduct();
+        // Never deleted for good, only marked. A late offline sale of it would fail otherwise.
+      }
+
+      match /sales/{sale} {
+        function validSale() {
+          let data = request.resource.data;
+          let fields = ['product_id', 'name', 'qty', 'price', 'cost', 'total', 'profit', 'sold_at', 'at', 'uid', 'email',
+            'undone'];
+          return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+            && isName(data.product_id) && isName(data.name)
+            && data.qty is int && data.qty > 0
+            && data.price is number && data.price >= 0 && data.cost is number && data.cost >= 0
+            && data.total is number && data.profit is number
+            && data.sold_at is timestamp && data.undone == false && signed(data);
+        }
+        allow read: if mine();
+        allow create: if canEdit() && validSale();
+        // The only change is undoing a sale, once. A second undo fails, and the stock in its batch with it.
+        allow update: if canEdit() && resource.data.undone == false && request.resource.data.undone == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['undone']);
+      }
+
+      // Can be added to, but never changed.
+      match /changes/{change} {
+        function validChange() {
+          let data = request.resource.data;
+          let fields = ['type', 'product_id', 'name', 'before', 'after', 'stock_change', 'changed_at', 'at', 'uid', 'email'];
+          return data.keys().hasAll(fields) && data.keys().hasOnly(fields)
+            && data.type in ['add', 'edit', 'restock', 'sale', 'undo', 'rename', 'delete', 'merge', 'import']
+            && isName(data.product_id) && isName(data.name)
+            && (data.before == null || data.before is map) && (data.after == null || data.after is map)
+            && data.stock_change is number && data.changed_at is timestamp && signed(data);
+        }
+        allow read: if mine();
+        allow create: if canEdit() && validChange();
+      }
+    }
+  }
+}
